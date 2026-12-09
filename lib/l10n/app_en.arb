@@ -134,6 +134,16 @@
   "scoutingPublicActivity": "public",
   "scoutingOpenProfile": "Open profile",
   "scoutingOpenProfileError": "Unable to open this GitHub profile.",
+  "scoutingLinkedIn": "LinkedIn",
+  "scoutingOpenSocialLinkError": "Unable to open this social link.",
+  "scoutingRequireLinkedIn": "Only profiles with LinkedIn",
+  "scoutingLinkedInNeedsCriteria": "Set another search filter to start.",
+  "scoutingLinkedInMatches": "{count, plural, =0{No profiles with LinkedIn found yet} =1{1 profile with LinkedIn found} other{{count} profiles with LinkedIn found}}",
+  "@scoutingLinkedInMatches": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "scoutingLoadMore": "Load more",
   "scoutingRetry": "Retry",
   "candidateBoardTitle": "Hiring pipeline",

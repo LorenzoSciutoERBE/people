@@ -365,6 +365,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scoutingOpenProfileError => 'Unable to open this GitHub profile.';
 
   @override
+  String get scoutingLinkedIn => 'LinkedIn';
+
+  @override
+  String get scoutingOpenSocialLinkError => 'Unable to open this social link.';
+
+  @override
+  String get scoutingRequireLinkedIn => 'Only profiles with LinkedIn';
+
+  @override
+  String get scoutingLinkedInNeedsCriteria =>
+      'Set another search filter to start.';
+
+  @override
+  String scoutingLinkedInMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count profiles with LinkedIn found',
+      one: '1 profile with LinkedIn found',
+      zero: 'No profiles with LinkedIn found yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get scoutingLoadMore => 'Load more';
 
   @override

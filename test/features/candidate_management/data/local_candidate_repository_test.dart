@@ -8,6 +8,7 @@ import 'package:people/features/candidate_management/data/repositories/local_can
 import 'package:people/features/candidate_management/domain/entities/recruiting_data.dart';
 import 'package:people/features/candidate_management/domain/entities/employment_plan.dart';
 import 'package:people/features/candidate_management/domain/failures/candidate_repository_exception.dart';
+import 'package:people/shared/domain/social_profile_link.dart';
 
 void main() {
   late Directory temporaryDirectory;
@@ -47,6 +48,9 @@ void main() {
           username: 'octocat',
           profileUrl: 'https://github.com/octocat',
           avatarUrl: 'https://example.com/octocat.png',
+          socialLinks: [
+            SocialProfileLink.tryParse('https://www.linkedin.com/in/octocat')!,
+          ],
           savedAt: DateTime.utc(2026),
         ),
       );
@@ -70,6 +74,10 @@ void main() {
       expect(loaded.candidates.single.firstName, 'Ada');
       expect(await reopened.readResume(candidate.id), resume);
       expect(loaded.favorites.single.username, 'octocat');
+      expect(
+        loaded.favorites.single.socialLinks.single.url.toString(),
+        'https://www.linkedin.com/in/octocat',
+      );
     },
   );
 

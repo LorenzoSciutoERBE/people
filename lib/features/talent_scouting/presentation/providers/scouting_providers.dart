@@ -14,18 +14,21 @@ class ScoutingFilters {
     this.location = '',
     this.minimumRepositories = 0,
     this.minimumFollowers = 0,
+    this.requireLinkedIn = false,
   });
 
   final String keywords;
   final String location;
   final int minimumRepositories;
   final int minimumFollowers;
+  final bool requireLinkedIn;
 
   TalentQuery toQuery() => TalentQuery(
     keywords: keywords,
     location: location,
     minimumRepositories: minimumRepositories,
     minimumFollowers: minimumFollowers,
+    requireLinkedIn: requireLinkedIn,
   );
 
   ScoutingFilters copyWith({
@@ -33,11 +36,13 @@ class ScoutingFilters {
     String? location,
     int? minimumRepositories,
     int? minimumFollowers,
+    bool? requireLinkedIn,
   }) => ScoutingFilters(
     keywords: keywords ?? this.keywords,
     location: location ?? this.location,
     minimumRepositories: minimumRepositories ?? this.minimumRepositories,
     minimumFollowers: minimumFollowers ?? this.minimumFollowers,
+    requireLinkedIn: requireLinkedIn ?? this.requireLinkedIn,
   );
 }
 
@@ -59,6 +64,10 @@ class ScoutingFiltersNotifier extends Notifier<ScoutingFilters> {
 
   void updateMinimumFollowers(int value) {
     state = state.copyWith(minimumFollowers: value);
+  }
+
+  void updateRequireLinkedIn(bool value) {
+    state = state.copyWith(requireLinkedIn: value);
   }
 
   void reset() {

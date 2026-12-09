@@ -39,7 +39,7 @@ class ResultsArea extends ConsumerWidget {
     final searchState = ref.watch(talentSearchControllerProvider);
     return searchState.when(
       data: (search) {
-        if (search.talents.isEmpty) {
+        if (search.talents.isEmpty && !search.hasMore) {
           return _Message(
             icon: Icons.search,
             message: search.hasSearched
@@ -98,12 +98,18 @@ class _TalentResults extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
           child: Row(
             children: [
-              Text(
-                localization.scoutingResultsOfTotal(
-                  search.talents.length,
-                  search.totalCount,
+              Expanded(
+                child: Text(
+                  search.requireLinkedIn
+                      ? localization.scoutingLinkedInMatches(
+                          search.talents.length,
+                        )
+                      : localization.scoutingResultsOfTotal(
+                          search.talents.length,
+                          search.totalCount,
+                        ),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
           ),
@@ -116,7 +122,7 @@ class _TalentResults extends ConsumerWidget {
                 sliver: SliverGrid.builder(
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 390,
-                    mainAxisExtent: 310,
+                    mainAxisExtent: TalentCard.height,
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
                   ),

@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/domain/social_profile_link.dart';
 import '../../../candidate_management/domain/entities/recruiting_data.dart';
 import '../../../candidate_management/presentation/providers/candidate_management_providers.dart';
 import '../../../candidate_management/presentation/widgets/candidate_dialog_support.dart';
@@ -22,7 +23,8 @@ class TalentCard extends ConsumerWidget {
       biography = talent.biography,
       publicRepositoryCount = talent.publicRepositoryCount,
       followerCount = talent.followerCount,
-      languages = talent.languages;
+      languages = talent.languages,
+      socialLinks = talent.socialLinks;
 
   TalentCard.favorite({super.key, required FavoriteTalent favorite})
     : username = favorite.username,
@@ -33,7 +35,10 @@ class TalentCard extends ConsumerWidget {
       biography = favorite.biography,
       publicRepositoryCount = null,
       followerCount = null,
-      languages = favorite.languages;
+      languages = favorite.languages,
+      socialLinks = favorite.socialLinks;
+
+  static const double height = 358;
 
   final String username;
   final String profileUrl;
@@ -44,6 +49,7 @@ class TalentCard extends ConsumerWidget {
   final int? publicRepositoryCount;
   final int? followerCount;
   final List<String> languages;
+  final List<SocialProfileLink> socialLinks;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -168,6 +174,38 @@ class TalentCard extends ConsumerWidget {
                     .toList(growable: false),
               ),
             ],
+            if (socialLinks.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 4,
+                  children: [
+                    for (final link in socialLinks)
+                      if (link.isLinkedIn)
+                        FilledButton.tonalIcon(
+                          onPressed: () => _openLink(
+                            context,
+                            link.url,
+                            localization.scoutingOpenSocialLinkError,
+                          ),
+                          icon: const Icon(Icons.open_in_new, size: 16),
+                          label: Text(localization.scoutingLinkedIn),
+                        )
+                      else
+                        TextButton.icon(
+                          onPressed: () => _openLink(
+                            context,
+                            link.url,
+                            localization.scoutingOpenSocialLinkError,
+                          ),
+                          icon: const Icon(Icons.open_in_new, size: 16),
+                          label: Text(link.hostLabel),
+                        ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
@@ -208,7 +246,11 @@ class TalentCard extends ConsumerWidget {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () => _openProfile(context, localization),
+                    onPressed: () => _openLink(
+                      context,
+                      Uri.parse(profileUrl),
+                      localization.scoutingOpenProfileError,
+                    ),
                     icon: const Icon(Icons.open_in_new, size: 16),
                     label: Text(localization.scoutingOpenProfile),
                   ),
@@ -221,26 +263,20 @@ class TalentCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _openProfile(
+  Future<void> _openLink(
     BuildContext context,
-    AppLocalizations localization,
+    Uri url,
+    String errorMessage,
   ) async {
+    bool opened;
     try {
-      final opened = await launchUrl(
-        Uri.parse(profileUrl),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(localization.scoutingOpenProfileError)),
-        );
-      }
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
     } on PlatformException {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(localization.scoutingOpenProfileError)),
-        );
-      }
+      opened = false;
+    }
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(errorMessage)));
     }
   }
 
@@ -314,6 +350,7 @@ class TalentCard extends ConsumerWidget {
             location: location ?? '',
             biography: biography ?? '',
             languages: languages,
+            socialLinks: socialLinks,
             savedAt: DateTime.now().toUtc(),
           ),
         );

@@ -1,3 +1,5 @@
+import '../../../../shared/domain/social_profile_link.dart';
+
 class Talent {
   const Talent({
     required this.username,
@@ -9,6 +11,7 @@ class Talent {
     this.displayName,
     this.location,
     this.biography,
+    this.socialLinks = const <SocialProfileLink>[],
   });
 
   final String username;
@@ -20,4 +23,5 @@ class Talent {
   final int publicRepositoryCount;
   final int followerCount;
   final List<String> languages;
+  final List<SocialProfileLink> socialLinks;
 }

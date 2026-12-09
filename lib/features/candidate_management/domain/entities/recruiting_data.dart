@@ -1,3 +1,4 @@
+import '../../../../shared/domain/social_profile_link.dart';
 import 'employment_plan.dart';
 
 enum FeedbackDecision { pending, positive, negative }
@@ -29,6 +30,7 @@ class FavoriteTalent {
     this.location = '',
     this.biography = '',
     this.languages = const <String>[],
+    this.socialLinks = const <SocialProfileLink>[],
   });
 
   final String id;
@@ -39,6 +41,7 @@ class FavoriteTalent {
   final String location;
   final String biography;
   final List<String> languages;
+  final List<SocialProfileLink> socialLinks;
   final DateTime savedAt;
 }
 

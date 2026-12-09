@@ -57,7 +57,7 @@ class FavoriteTalentsPage extends ConsumerWidget {
                 padding: const EdgeInsets.all(24),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 390,
-                  mainAxisExtent: 310,
+                  mainAxisExtent: TalentCard.height,
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
                 ),

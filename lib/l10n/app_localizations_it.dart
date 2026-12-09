@@ -370,6 +370,32 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile aprire questo profilo GitHub.';
 
   @override
+  String get scoutingLinkedIn => 'LinkedIn';
+
+  @override
+  String get scoutingOpenSocialLinkError =>
+      'Impossibile aprire questo link social.';
+
+  @override
+  String get scoutingRequireLinkedIn => 'Solo profili con LinkedIn';
+
+  @override
+  String get scoutingLinkedInNeedsCriteria =>
+      'Imposta un altro filtro per avviare la ricerca.';
+
+  @override
+  String scoutingLinkedInMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count profili con LinkedIn trovati',
+      one: '1 profilo con LinkedIn trovato',
+      zero: 'Nessun profilo con LinkedIn trovato finora',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get scoutingLoadMore => 'Carica altri';
 
   @override

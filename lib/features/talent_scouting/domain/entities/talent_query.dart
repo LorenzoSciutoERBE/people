@@ -32,12 +32,14 @@ class TalentQuery {
     required this.location,
     required this.minimumRepositories,
     required this.minimumFollowers,
+    this.requireLinkedIn = false,
   });
 
   final String keywords;
   final String location;
   final int minimumRepositories;
   final int minimumFollowers;
+  final bool requireLinkedIn;
 
   /// Whether at least one filter is set; GitHub must never be asked for every user.
   bool get hasCriteria =>

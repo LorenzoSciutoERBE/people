@@ -134,6 +134,20 @@ class _FiltersSidebarState extends ConsumerState<FiltersSidebar> {
                 maximum: 10000,
               ),
               const SizedBox(height: 16),
+              CheckboxListTile(
+                key: const Key('scouting-require-linkedin'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(localization.scoutingRequireLinkedIn),
+                subtitle: filters.requireLinkedIn && !hasCriteria
+                    ? Text(localization.scoutingLinkedInNeedsCriteria)
+                    : null,
+                value: filters.requireLinkedIn,
+                onChanged: isSearching
+                    ? null
+                    : (value) => ref
+                          .read(scoutingFiltersProvider.notifier)
+                          .updateRequireLinkedIn(value ?? false),
+              ),
               FilledButton.icon(
                 onPressed: searchEnabled ? _search : null,
                 icon: isSearching
@@ -155,7 +169,9 @@ class _FiltersSidebarState extends ConsumerState<FiltersSidebar> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  onPressed: hasCriteria ? _reset : null,
+                  onPressed: hasCriteria || filters.requireLinkedIn
+                      ? _reset
+                      : null,
                   icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
                   label: Text(localization.scoutingClearFilters),
                 ),
