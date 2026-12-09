@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -709,6 +706,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to open this GitHub profile.'**
   String get scoutingOpenProfileError;
+
+  /// No description provided for @scoutingLinkedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'LinkedIn'**
+  String get scoutingLinkedIn;
+
+  /// No description provided for @scoutingOpenSocialLinkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open this social link.'**
+  String get scoutingOpenSocialLinkError;
+
+  /// No description provided for @scoutingRequireLinkedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Only profiles with LinkedIn'**
+  String get scoutingRequireLinkedIn;
+
+  /// No description provided for @scoutingLinkedInNeedsCriteria.
+  ///
+  /// In en, this message translates to:
+  /// **'Set another search filter to start.'**
+  String get scoutingLinkedInNeedsCriteria;
+
+  /// No description provided for @scoutingLinkedInMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No profiles with LinkedIn found yet} =1{1 profile with LinkedIn found} other{{count} profiles with LinkedIn found}}'**
+  String scoutingLinkedInMatches(int count);
 
   /// No description provided for @scoutingLoadMore.
   ///

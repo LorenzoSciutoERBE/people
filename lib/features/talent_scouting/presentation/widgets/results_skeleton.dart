@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
+import 'talent_card.dart';
+
 class ResultsSkeleton extends StatelessWidget {
   const ResultsSkeleton({super.key});
 
@@ -10,7 +12,7 @@ class ResultsSkeleton extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 390,
-        mainAxisExtent: 310,
+        mainAxisExtent: TalentCard.height,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
       ),

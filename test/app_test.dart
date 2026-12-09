@@ -140,6 +140,12 @@ void main() {
             200,
           );
         }
+        if (request.url.path == '/users/octocat/social_accounts') {
+          return http.Response(
+            '[{"url":"https://www.linkedin.com/in/octocat"}]',
+            200,
+          );
+        }
         return http.Response('', 404);
       });
       addTearDown(client.close);
@@ -178,6 +184,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('The Octocat'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'LinkedIn'), findsOneWidget);
       final completedButton = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Start scouting'),
       );

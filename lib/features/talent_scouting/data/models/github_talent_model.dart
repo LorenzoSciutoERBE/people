@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../../shared/domain/social_profile_link.dart';
 import '../../domain/entities/talent.dart';
 
 class GitHubTalentModel {
@@ -13,6 +14,7 @@ class GitHubTalentModel {
     this.displayName,
     this.location,
     this.biography,
+    this.socialLinks = const <SocialProfileLink>[],
   });
 
   final String username;
@@ -24,8 +26,13 @@ class GitHubTalentModel {
   final int publicRepositoryCount;
   final int followerCount;
   final List<String> languages;
+  final List<SocialProfileLink> socialLinks;
 
-  factory GitHubTalentModel.fromJson(String userJson, String repositoriesJson) {
+  factory GitHubTalentModel.fromJson(
+    String userJson,
+    String repositoriesJson, {
+    List<SocialProfileLink> socialLinks = const <SocialProfileLink>[],
+  }) {
     final Object? userDecoded = jsonDecode(userJson);
     final Object? repositoriesDecoded = jsonDecode(repositoriesJson);
     if (userDecoded is! Map<String, Object?> ||
@@ -74,6 +81,20 @@ class GitHubTalentModel {
             languageCounts[second]!.compareTo(languageCounts[first]!),
       );
 
+    final website = SocialProfileLink.tryParse(
+      userDecoded['blog'],
+      allowMissingScheme: true,
+    );
+    final linksByUrl = <Uri, SocialProfileLink>{
+      for (final link in socialLinks) link.url: link,
+    };
+    if (website != null &&
+        website.isLinkedIn &&
+        !socialLinks.any((link) => link.isLinkedIn)) {
+      linksByUrl[website.url] = website;
+    }
+    final links = linksByUrl.values;
+
     return GitHubTalentModel(
       username: login,
       profileUrl: profileUrl,
@@ -84,6 +105,10 @@ class GitHubTalentModel {
       displayName: name as String?,
       location: location as String?,
       biography: biography as String?,
+      socialLinks: List.unmodifiable([
+        ...links.where((link) => link.isLinkedIn),
+        ...links.where((link) => !link.isLinkedIn),
+      ]),
     );
   }
 
@@ -97,6 +122,7 @@ class GitHubTalentModel {
     displayName: displayName,
     location: location,
     biography: biography,
+    socialLinks: socialLinks,
   );
 
   static bool _optionalString(Object? value) =>

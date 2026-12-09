@@ -1,3 +1,4 @@
+import '../../../../shared/domain/social_profile_link.dart';
 import '../../domain/entities/recruiting_data.dart';
 import '../../domain/entities/employment_plan.dart';
 
@@ -241,6 +242,9 @@ class RecruitingDataModel {
         'location': value.location,
         'biography': value.biography,
         'languages': value.languages,
+        'socialLinks': value.socialLinks
+            .map((link) => link.url.toString())
+            .toList(),
         'savedAt': value.savedAt.toIso8601String(),
       };
 
@@ -254,6 +258,10 @@ class RecruitingDataModel {
         location: _string(json, 'location'),
         biography: _string(json, 'biography'),
         languages: _strings(json['languages']),
+        socialLinks: [
+          for (final url in _strings(json['socialLinks'] ?? const <String>[]))
+            if (SocialProfileLink.tryParse(url) case final link?) link,
+        ],
         savedAt: DateTime.parse(_string(json, 'savedAt')),
       );
 

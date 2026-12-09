@@ -9,7 +9,7 @@ import 'package:people/features/talent_scouting/domain/failures/scouting_failure
 import 'package:people/features/talent_scouting/domain/entities/talent_query.dart';
 
 void main() {
-  test('searches users, loads public profiles, and maps languages', () async {
+  test('loads public profiles, languages, and social links', () async {
     final requestedUris = <Uri>[];
     final client = MockClient((request) async {
       requestedUris.add(request.url);
@@ -56,6 +56,18 @@ void main() {
           headers: <String, String>{'content-type': 'application/json'},
         );
       }
+      if (request.url.path == '/users/octocat/social_accounts') {
+        expect(request.headers['Authorization'], 'Bearer test-token');
+        return http.Response(
+          jsonEncode([
+            {'url': 'https://mastodon.social/@octocat'},
+            {'url': 'https://www.linkedin.com/in/octocat'},
+            {'url': 'https://mastodon.social/@octocat'},
+            {'url': 'file:///local/profile'},
+          ]),
+          200,
+        );
+      }
       return http.Response('', 404);
     });
     final dataSource = GitHubTalentRemoteDataSource(
@@ -74,7 +86,7 @@ void main() {
       page: 1,
     );
 
-    expect(requestedUris, hasLength(3));
+    expect(requestedUris, hasLength(4));
     final candidates = page.talents;
     expect(candidates, hasLength(1));
     expect(candidates.single.username, 'octocat');
@@ -83,7 +95,68 @@ void main() {
     expect(candidates.single.publicRepositoryCount, 42);
     expect(candidates.single.followerCount, 100);
     expect(candidates.single.languages, <String>['Dart', 'Kotlin']);
+    expect(
+      candidates.single.toEntity().socialLinks.map(
+        (link) => link.url.toString(),
+      ),
+      [
+        'https://www.linkedin.com/in/octocat',
+        'https://mastodon.social/@octocat',
+      ],
+    );
     client.close();
+  });
+
+  test('filters by LinkedIn host without losing GitHub pagination', () async {
+    final client = MockClient((request) async {
+      final path = request.url.pathSegments;
+      if (request.url.path == '/search/users') {
+        return http.Response(
+          '{"total_count":24,"items":[{"login":"linked"},{"login":"other"}]}',
+          200,
+        );
+      }
+      final login = path[1];
+      if (path.length == 2) {
+        return http.Response(
+          jsonEncode({
+            'login': login,
+            'html_url': 'https://github.com/$login',
+            'avatar_url': '',
+            'public_repos': 1,
+            'followers': 1,
+          }),
+          200,
+        );
+      }
+      if (path.last == 'social_accounts') {
+        final host = login == 'linked'
+            ? 'linkedin.com'
+            : 'linkedin.com.example';
+        return http.Response('[{"url":"https://$host/in/$login"}]', 200);
+      }
+      return http.Response('[]', 200);
+    });
+    addTearDown(client.close);
+    final dataSource = GitHubTalentRemoteDataSource(
+      client: client,
+      apiBaseUrl: 'https://api.github.com',
+    );
+
+    final firstPage = await dataSource.search(
+      const TalentQuery(
+        keywords: 'Flutter',
+        location: '',
+        minimumRepositories: 0,
+        minimumFollowers: 0,
+        requireLinkedIn: true,
+      ),
+      accessToken: 'test-token',
+      page: 1,
+    );
+
+    expect(firstPage.talents.single.username, 'linked');
+    expect(firstPage.hasMore, isTrue);
   });
 
   test(
@@ -147,9 +220,10 @@ void main() {
           200,
         ),
       );
-      await search;
+      final page = await search;
 
       expect(repositoriesStartedBeforeProfile, isTrue);
+      expect(page.talents.single.socialLinks, isEmpty);
       client.close();
     },
   );

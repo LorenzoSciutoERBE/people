@@ -13,31 +13,32 @@ class TalentSearchState {
     this.talents = const <Talent>[],
     this.totalCount = 0,
     this.hasSearched = false,
+    this.hasMore = false,
+    this.requireLinkedIn = false,
     this.isLoadingMore = false,
     this.loadMoreFailed = false,
   });
 
-  /// GitHub only serves the first 1000 results of any search.
-  static const int githubResultLimit = 1000;
-
   final List<Talent> talents;
   final int totalCount;
   final bool hasSearched;
+  final bool hasMore;
+  final bool requireLinkedIn;
   final bool isLoadingMore;
   final bool loadMoreFailed;
-
-  bool get hasMore =>
-      talents.length < totalCount && talents.length < githubResultLimit;
 
   TalentSearchState copyWith({
     List<Talent>? talents,
     int? totalCount,
+    bool? hasMore,
     bool? isLoadingMore,
     bool? loadMoreFailed,
   }) => TalentSearchState(
     talents: talents ?? this.talents,
     totalCount: totalCount ?? this.totalCount,
     hasSearched: hasSearched,
+    hasMore: hasMore ?? this.hasMore,
+    requireLinkedIn: requireLinkedIn,
     isLoadingMore: isLoadingMore ?? this.isLoadingMore,
     loadMoreFailed: loadMoreFailed ?? this.loadMoreFailed,
   );
@@ -75,6 +76,8 @@ class TalentSearchController extends AsyncNotifier<TalentSearchState> {
             talents: page.talents,
             totalCount: page.totalCount,
             hasSearched: true,
+            hasMore: page.hasMore,
+            requireLinkedIn: query.requireLinkedIn,
           ),
         );
       },
@@ -113,6 +116,7 @@ class TalentSearchController extends AsyncNotifier<TalentSearchState> {
               ),
             ],
             totalCount: page.totalCount,
+            hasMore: page.hasMore,
             isLoadingMore: false,
           );
         },
