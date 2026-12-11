@@ -5,7 +5,7 @@ Run commands from the repository root using PowerShell 7.
 ## Prerequisites
 
 - Windows x64 with Visual Studio C++ desktop tools.
-- Flutter 3.47.8, matching CI, and its bundled Dart SDK. The package requires Dart `^3.13.5`.
+- Flutter 3.50.3, matching CI, and its bundled Dart SDK. The package requires Dart `^3.14.3`.
 - Windows OCR language capabilities for English and Italian to run the full integration suite.
 
 ## Setup
