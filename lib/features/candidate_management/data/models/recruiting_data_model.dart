@@ -11,6 +11,7 @@ class RecruitingDataModel {
     'favorites': data.favorites.map(_encodeFavorite).toList(),
     'sources': data.sources.map(_encodeSource).toList(),
     'stages': data.stages.map(_encodeStage).toList(),
+    'roles': data.roles.map(_encodeRole).toList(),
   };
 
   static RecruitingData decode(Map<String, Object?> json) {
@@ -42,6 +43,9 @@ class RecruitingDataModel {
       stages: json['version'] == 1
           ? RecruitingData.initial().stages
           : _objects(json['stages']).map(_decodeStage).toList(growable: false),
+      roles: _objects(json['roles'] ?? const <Object?>[])
+          .map(_decodeRole)
+          .toList(growable: false),
     );
   }
 
@@ -61,6 +65,7 @@ class RecruitingDataModel {
     'linkedinUrl': value.linkedinUrl,
     'stageId': value.stageId,
     'sourceId': value.sourceId,
+    'roleId': value.roleId,
     'createdAt': value.createdAt.toIso8601String(),
     'updatedAt': value.updatedAt.toIso8601String(),
     'cvFileName': value.cvFileName,
@@ -90,6 +95,7 @@ class RecruitingDataModel {
     linkedinUrl: _string(json, 'linkedinUrl'),
     stageId: _string(json, 'stageId'),
     sourceId: _string(json, 'sourceId'),
+    roleId: json['roleId'] as String?,
     createdAt: DateTime.parse(_string(json, 'createdAt')),
     updatedAt: DateTime.parse(_string(json, 'updatedAt')),
     cvFileName: json['cvFileName'] as String?,
@@ -260,7 +266,7 @@ class RecruitingDataModel {
         languages: _strings(json['languages']),
         socialLinks: [
           for (final url in _strings(json['socialLinks'] ?? const <String>[]))
-            if (SocialProfileLink.tryParse(url) case final link?) link,
+            ?SocialProfileLink.tryParse(url),
         ],
         savedAt: DateTime.parse(_string(json, 'savedAt')),
       );
@@ -270,6 +276,20 @@ class RecruitingDataModel {
         id: _string(json, 'id'),
         name: _string(json, 'name'),
         isActive: _bool(json, 'isActive'),
+      );
+
+  static Map<String, Object?> _encodeRole(RecruitingRole value) =>
+      <String, Object?>{
+        'id': value.id,
+        'name': value.name,
+        'isOpen': value.isOpen,
+      };
+
+  static RecruitingRole _decodeRole(Map<String, Object?> json) =>
+      RecruitingRole(
+        id: _string(json, 'id'),
+        name: _string(json, 'name'),
+        isOpen: _bool(json, 'isOpen'),
       );
 
   static Map<String, Object?> _encodeStage(HiringStage value) =>

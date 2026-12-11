@@ -4,13 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recruiting_data.dart';
+import '../providers/candidate_list_filter_provider.dart';
 import '../providers/candidate_management_providers.dart';
 import 'candidate_actions_menu.dart';
 import 'candidate_details_page.dart';
 import 'candidate_dialog_support.dart';
 import 'employment_plan_dialog.dart';
 import 'candidate_editor_dialog.dart';
+import 'candidate_role_field.dart';
 import 'candidate_status_widgets.dart';
+import 'completed_process_filters.dart';
 import 'pipeline_status.dart';
 import 'star_rating.dart';
 
@@ -22,14 +25,25 @@ class CandidateBoard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final localization = AppLocalizations.of(context);
     final recruitingState = ref.watch(candidateManagementControllerProvider);
+    final outcomes = ref.watch(candidateOutcomeFilterProvider);
+    final selectedRole = ref.watch(candidateRoleFilterProvider);
     return recruitingState.when(
       data: (data) {
-        final stages = data.orderedStages;
+        final roleId = data.roleFor(selectedRole)?.id;
+        final stages = data.orderedStages
+            .where((stage) => outcomes.contains(stage.terminalOutcome))
+            .toList(growable: false);
+        final candidates = data.candidatesInStages(stages, roleId: roleId);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _BoardHeader(data: data, stages: stages),
-            if (data.candidates.isEmpty)
+            _BoardHeader(
+              data: data,
+              visibleCount: candidates.length,
+              showHired: outcomes.contains(TerminalOutcome.hired),
+              roleId: roleId,
+            ),
+            if (candidates.isEmpty)
               Expanded(
                 child: Center(
                   child: Column(
@@ -42,7 +56,9 @@ class CandidateBoard extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        localization.candidateEmpty,
+                        data.candidates.isEmpty
+                            ? localization.candidateEmpty
+                            : localization.candidatesNoResults,
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -57,12 +73,10 @@ class CandidateBoard extends ConsumerWidget {
                     final stage = stages[index];
                     return _StageColumn(
                       stage: stage,
-                      candidates: data.candidates
+                      candidates: candidates
                           .where((candidate) => candidate.stageId == stage.id)
                           .toList(growable: false),
-                      sources: data.sources,
-                      stages: stages,
-                      feedbackRequired: data.requiresFeedback(stage.id),
+                      data: data,
                     );
                   },
                 ),
@@ -134,14 +148,23 @@ class _HorizontalStagesState extends State<_HorizontalStages> {
   );
 }
 
-class _BoardHeader extends ConsumerWidget {
-  const _BoardHeader({required this.data, required this.stages});
+class _BoardHeader extends StatelessWidget {
+  const _BoardHeader({
+    required this.data,
+    required this.visibleCount,
+    required this.showHired,
+    required this.roleId,
+  });
 
   final RecruitingData data;
-  final List<HiringStage> stages;
+  final int visibleCount;
+  final bool showHired;
+  final String? roleId;
 
   int get _pendingFeedback {
-    return data.candidates.where((candidate) {
+    return data.candidatesInStages(data.activeStages, roleId: roleId).where((
+      candidate,
+    ) {
       return candidate.interviews.any(
         (record) =>
             record.stageId != 'new' &&
@@ -151,20 +174,16 @@ class _BoardHeader extends ConsumerWidget {
     }).length;
   }
 
-  int get _hiredCount {
-    final hiredIds = stages
-        .where((stage) => stage.terminalOutcome == TerminalOutcome.hired)
-        .map((stage) => stage.id)
-        .toSet();
-    return data.candidates
-        .where((candidate) => hiredIds.contains(candidate.stageId))
-        .length;
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final localization = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final pendingFeedback = _pendingFeedback;
+    final hiredCount = showHired
+        ? data.hiredPeople
+              .where((person) => roleId == null || person.roleId == roleId)
+              .length
+        : 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 16),
       child: Column(
@@ -185,31 +204,38 @@ class _BoardHeader extends ConsumerWidget {
               _Stat(
                 icon: Icons.people_outline,
                 label: localization.candidateStatTotal,
-                value: '${data.candidates.length}',
+                value: '$visibleCount',
                 color: theme.colorScheme.primary,
               ),
-              if (_pendingFeedback > 0)
+              if (pendingFeedback > 0)
                 _Stat(
                   icon: Icons.schedule_outlined,
                   label: localization.candidateStatPending,
-                  value: '$_pendingFeedback',
+                  value: '$pendingFeedback',
                   color: const Color(0xFFE37400),
                 ),
-              if (_hiredCount > 0)
+              if (hiredCount > 0)
                 _Stat(
                   icon: Icons.verified_outlined,
                   label: localization.candidateDefaultHired,
-                  value: '$_hiredCount',
+                  value: '$hiredCount',
                   color: const Color(0xFF1E8E3E),
                 ),
               FilledButton.icon(
                 onPressed: () => showDialog<void>(
                   context: context,
-                  builder: (_) => CandidateEditorDialog(data: data),
+                  builder: (_) =>
+                      CandidateEditorDialog(data: data, initialRoleId: roleId),
                 ),
                 icon: const Icon(Icons.person_add_alt_1),
                 label: Text(localization.candidateAdd),
               ),
+              CompletedProcessFilters(stages: data.stages),
+              if (data.roles.isNotEmpty)
+                CandidateRoleFilter(
+                  key: const Key('pipeline-role-filter'),
+                  roles: data.roles,
+                ),
             ],
           ),
         ],
@@ -261,16 +287,12 @@ class _StageColumn extends ConsumerWidget {
   const _StageColumn({
     required this.stage,
     required this.candidates,
-    required this.sources,
-    required this.stages,
-    required this.feedbackRequired,
+    required this.data,
   });
 
   final HiringStage stage;
   final List<Candidate> candidates;
-  final List<CandidateSource> sources;
-  final List<HiringStage> stages;
-  final bool feedbackRequired;
+  final RecruitingData data;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -357,9 +379,7 @@ class _StageColumn extends ConsumerWidget {
                       itemBuilder: (context, index) => _CandidateCard(
                         candidate: candidates[index],
                         stage: stage,
-                        sources: sources,
-                        stages: stages,
-                        feedbackRequired: feedbackRequired,
+                        data: data,
                       ),
                     ),
             ),
@@ -374,25 +394,22 @@ class _CandidateCard extends ConsumerWidget {
   const _CandidateCard({
     required this.candidate,
     required this.stage,
-    required this.sources,
-    required this.stages,
-    required this.feedbackRequired,
+    required this.data,
   });
 
   final Candidate candidate;
   final HiringStage stage;
-  final List<CandidateSource> sources;
-  final List<HiringStage> stages;
-  final bool feedbackRequired;
+  final RecruitingData data;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localization = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final evaluationsVisible = ref.watch(evaluationsVisibleProvider);
-    final source = sources
+    final source = data.sources
         .where((value) => value.id == candidate.sourceId)
         .firstOrNull;
+    final role = data.roleFor(candidate.roleId);
     final card = Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -419,19 +436,25 @@ class _CandidateCard extends ConsumerWidget {
                   CandidateActionsMenu(
                     candidate: candidate,
                     stage: stage,
-                    feedbackEnabled: feedbackRequired,
+                    feedbackEnabled: data.supportsFeedback(stage.id),
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 10, right: 8),
-                child: PipelineStatus(candidate: candidate),
-              ),
-              if (candidate.headline.isNotEmpty)
+              if (stage.terminalOutcome == TerminalOutcome.active)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, right: 8),
+                  child: PipelineStatus(candidate: candidate),
+                ),
+              if (role != null || candidate.headline.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6, right: 8),
                   child: Text(
-                    candidate.headline,
+                    [
+                      if (role != null) role.name,
+                      if (candidate.headline.isNotEmpty &&
+                          candidate.headline != role?.name)
+                        candidate.headline,
+                    ].join(' · '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall,

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:image/image.dart' as image;
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../../../shared/domain/social_profile_link.dart';
 import '../../domain/repositories/resume_text_extractor.dart';
 
 class WindowsResumeTextExtractor implements ResumeTextExtractor {
@@ -30,7 +31,16 @@ class WindowsResumeTextExtractor implements ResumeTextExtractor {
     );
     try {
       final output = <String>[];
+      final linkedInProfiles = <String>{};
       for (final page in document.pages) {
+        for (final link in await page.loadLinks(
+          enableAutoLinkDetection: false,
+        )) {
+          final profile = SocialProfileLink.tryParse(link.url?.toString());
+          if (profile != null && profile.isLinkedInProfile) {
+            linkedInProfiles.add(profile.url.toString());
+          }
+        }
         final embeddedText = (await page.loadText())?.fullText ?? '';
         if (_hasUsableEmbeddedText(embeddedText)) {
           output.add(embeddedText.trim());
@@ -74,6 +84,7 @@ class WindowsResumeTextExtractor implements ResumeTextExtractor {
           rendered.dispose();
         }
       }
+      output.addAll(linkedInProfiles);
       return output.where((text) => text.trim().isNotEmpty).join('\n\n');
     } finally {
       await document.dispose();

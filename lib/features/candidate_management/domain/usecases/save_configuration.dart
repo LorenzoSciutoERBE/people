@@ -9,5 +9,10 @@ class SaveConfiguration {
   Future<void> call({
     required List<CandidateSource> sources,
     required List<HiringStage> stages,
-  }) => _repository.saveConfiguration(sources: sources, stages: stages);
+    List<RecruitingRole>? roles,
+  }) => _repository.saveConfiguration(
+    sources: sources,
+    stages: stages,
+    roles: roles,
+  );
 }

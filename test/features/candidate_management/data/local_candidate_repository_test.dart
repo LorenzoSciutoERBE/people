@@ -33,6 +33,62 @@ void main() {
   });
 
   test(
+    'preserves assigned roles across stage moves and role closure',
+    () async {
+      final repository = createRepository();
+      final initial = await repository.load();
+      const role = RecruitingRole(id: 'platform', name: 'Platform Engineer');
+      final candidate = _candidate('assigned-role');
+      expect(initial.roles, isEmpty);
+      await repository.saveCandidate(candidate);
+      await repository.saveConfiguration(
+        sources: initial.sources,
+        stages: initial.stages,
+        roles: [role],
+      );
+      await repository.saveCandidate(candidate.copyWith(roleId: role.id));
+      await repository.moveCandidate(candidate.id, 'screening');
+      await repository.saveConfiguration(
+        sources: initial.sources,
+        stages: initial.stages,
+        roles: [
+          RecruitingRole(id: role.id, name: 'Platform Lead', isOpen: false),
+        ],
+      );
+
+      final reopened = createRepository();
+      final stored = await reopened.load();
+      expect(stored.candidates.single.roleId, role.id);
+      expect(stored.roleFor(role.id)?.name, 'Platform Lead');
+      expect(stored.roleFor(role.id)?.isOpen, isFalse);
+      await reopened.saveCandidate(
+        stored.candidates.single.copyWith(phone: '5550100'),
+      );
+      await expectLater(
+        reopened.saveCandidate(
+          _candidate('new-assignment').copyWith(roleId: role.id),
+        ),
+        throwsA(isA<CandidateRepositoryException>()),
+      );
+      await expectLater(
+        reopened.saveConfiguration(
+          sources: initial.sources,
+          stages: initial.stages,
+          roles: [],
+        ),
+        throwsA(isA<CandidateRepositoryException>()),
+      );
+      await reopened.saveCandidate(
+        stored.candidates.single.copyWith(clearRole: true),
+      );
+      expect(
+        (await createRepository().load()).candidates.single.roleId,
+        isNull,
+      );
+    },
+  );
+
+  test(
     'stores candidate data and resume encrypted across repository instances',
     () async {
       final repository = createRepository();
@@ -144,16 +200,17 @@ void main() {
       final candidate = _candidate('workflow');
       await repository.saveCandidate(candidate);
       await expectLater(
-        repository.moveCandidate(candidate.id, 'screening'),
+        repository.moveCandidate(candidate.id, 'technical'),
         throwsA(isA<CandidateRepositoryException>()),
       );
-      await repository.saveInterviewFeedback(
-        candidate.id,
-        stageId: 'new',
-        decision: FeedbackDecision.pending,
-        notes: 'Relevant CV.',
+      await expectLater(
+        repository.moveCandidate(candidate.id, 'rejected'),
+        throwsA(isA<CandidateRepositoryException>()),
       );
       await repository.moveCandidate(candidate.id, 'screening');
+      final advanced = (await createRepository().load()).candidates.single;
+      expect(advanced.stageId, 'screening');
+      expect(advanced.latestFeedbackFor('new'), isNull);
       for (final (stage, next) in [
         ('screening', 'technical'),
         ('technical', 'final'),

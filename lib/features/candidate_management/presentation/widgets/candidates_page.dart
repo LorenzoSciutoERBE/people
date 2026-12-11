@@ -10,7 +10,9 @@ import '../providers/candidate_management_providers.dart';
 import 'candidate_details_page.dart';
 import 'candidate_dialog_support.dart';
 import 'candidate_editor_dialog.dart';
+import 'candidate_role_field.dart';
 import 'candidate_status_widgets.dart';
+import 'completed_process_filters.dart';
 import 'pipeline_status.dart';
 import 'star_rating.dart';
 
@@ -42,6 +44,7 @@ class _CandidatesPageState extends ConsumerState<CandidatesPage> {
   void _clear() {
     _search.clear();
     ref.read(candidateListFilterProvider.notifier).reset();
+    ref.read(candidateRoleFilterProvider.notifier).select(null);
   }
 
   @override
@@ -64,8 +67,13 @@ class _CandidatesPageState extends ConsumerState<CandidatesPage> {
     RecruitingData data,
   ) {
     final filter = ref.watch(candidateListFilterProvider);
-    final stages = data.orderedStages;
-    final visible = filter.apply(data.candidates, stages);
+    final outcomes = ref.watch(candidateOutcomeFilterProvider);
+    final roleId = data.roleFor(ref.watch(candidateRoleFilterProvider))?.id;
+    final stages = data.orderedStages
+        .where((stage) => outcomes.contains(stage.terminalOutcome))
+        .toList(growable: false);
+    final candidates = data.candidatesInStages(stages, roleId: roleId);
+    final visible = filter.apply(candidates, stages);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       child: Column(
@@ -75,17 +83,32 @@ class _CandidatesPageState extends ConsumerState<CandidatesPage> {
             title: localization.candidatesListTitle,
             subtitle: localization.candidatesCount(
               visible.length,
-              data.candidates.length,
+              candidates.length,
             ),
             onAdd: () => showDialog<void>(
               context: context,
-              builder: (_) => CandidateEditorDialog(data: data),
+              builder: (_) =>
+                  CandidateEditorDialog(data: data, initialRoleId: roleId),
             ),
           ),
           const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              CompletedProcessFilters(stages: data.stages),
+              if (data.roles.isNotEmpty)
+                CandidateRoleFilter(
+                  key: const Key('candidates-role-filter'),
+                  roles: data.roles,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           _StageFilterPills(
             stages: stages,
-            candidates: data.candidates,
+            candidates: candidates,
             selectedStageId: filter.stageId,
           ),
           const SizedBox(height: 8),
@@ -106,7 +129,8 @@ class _CandidatesPageState extends ConsumerState<CandidatesPage> {
                           ? localization.candidateEmpty
                           : localization.candidatesNoResults,
                       onClear:
-                          data.candidates.isEmpty || !filter.hasActiveFilters
+                          data.candidates.isEmpty ||
+                              (!filter.hasActiveFilters && roleId == null)
                           ? null
                           : _clear,
                     )
@@ -415,7 +439,9 @@ class _FilterBar extends ConsumerWidget {
         (current) => current.copyWith(withResumeOnly: !filter.withResumeOnly),
       ),
     );
-    final clearButton = filter.hasActiveFilters
+    final clearButton =
+        filter.hasActiveFilters ||
+            ref.watch(candidateRoleFilterProvider) != null
         ? TextButton.icon(
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
@@ -562,6 +588,7 @@ class _CandidateRow extends ConsumerWidget {
     final date = DateFormat.yMMMd(Localizations.localeOf(context).toString())
         .format(candidate.updatedAt.toLocal());
     final subtitleParts = <String>[
+      if (data.roleFor(candidate.roleId) case final role?) role.name,
       if (candidate.headline.isNotEmpty) candidate.headline,
       if (candidate.location.isNotEmpty) candidate.location,
       if (candidate.yearsOfExperience != null)
@@ -616,7 +643,8 @@ class _CandidateRow extends ConsumerWidget {
                         ],
                       ],
                     ),
-                    PipelineStatus(candidate: candidate),
+                    if (stage.terminalOutcome == TerminalOutcome.active)
+                      PipelineStatus(candidate: candidate),
                     if (subtitleParts.isNotEmpty)
                       Text(
                         subtitleParts.join(' · '),

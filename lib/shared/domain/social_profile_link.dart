@@ -9,6 +9,12 @@ class SocialProfileLink {
   bool get isLinkedIn =>
       hostLabel == 'linkedin.com' || hostLabel.endsWith('.linkedin.com');
 
+  bool get isLinkedInProfile =>
+      isLinkedIn &&
+      url.pathSegments.length >= 2 &&
+      const {'in', 'pub'}.contains(url.pathSegments.first.toLowerCase()) &&
+      url.pathSegments[1].isNotEmpty;
+
   static SocialProfileLink? tryParse(
     Object? value, {
     bool allowMissingScheme = false,

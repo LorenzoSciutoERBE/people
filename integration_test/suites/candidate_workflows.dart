@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,8 +25,14 @@ import '../support/test_file_picker.dart';
 
 class _TestResumeExtractor implements ResumeTextExtractor {
   @override
-  Future<String> extractText(List<int> bytes, String fileName) async =>
-      'ADA LOVELACE\nada@example.com';
+  Future<String> extractText(List<int> bytes, String fileName) async {
+    final phone = fileName == 'resume-1.png'
+        ? '+39 338 885 2670'
+        : '+39 338 885 2671';
+    return 'ADA LOVELACE\nada@example.com\n'
+        'Mobile: $phone\nLocation: Milan, Italy\n'
+        'linkedin.com/in/ada-lovelace';
+  }
 }
 
 class _MemoryKeyStore implements VaultKeyStore {
@@ -94,7 +101,9 @@ Future<void> _openActions(WidgetTester tester, {bool openMenu = true}) async {
 Future<void> _openFeedback(WidgetTester tester) async {
   if (find.byKey(const Key('candidate-details-close')).evaluate().isEmpty) {
     await _openActions(tester);
-    await tester.tap(find.text('Interview & feedback'));
+    await tester.tap(
+      find.byKey(const Key('candidate-notes-integration-candidate')),
+    );
     await _waitFor(tester, find.byKey(const Key('candidate-details-close')));
   }
   final container = ProviderScope.containerOf(
@@ -134,6 +143,22 @@ Future<void> _saveFeedback(WidgetTester tester) async {
   await tester.ensureVisible(save);
   await tester.pumpAndSettle();
   await tester.tap(save);
+}
+
+Future<void> _selectRole(
+  WidgetTester tester,
+  String fieldKey,
+  String label,
+) async {
+  final field = find.byKey(ValueKey(fieldKey));
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(of: field, matching: find.byType(DropdownButton<String>)),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
 }
 
 void registerCandidateWorkflowTests() {
@@ -195,9 +220,26 @@ void registerCandidateWorkflowTests() {
     await _waitFor(tester, find.byKey(const Key('candidate-board-stages')));
   }
 
-  testWidgets('attaches and replaces CV files for an existing candidate', (
+  testWidgets('imports CV contacts and opens the stored social profiles', (
     tester,
   ) async {
+    final candidate = (await repository.load()).candidates.single;
+    await repository.saveCandidate(
+      candidate.copyWith(githubUrl: 'github.com/ada-lovelace'),
+    );
+    const launchChannel = BasicMessageChannel<Object?>(
+      'dev.flutter.pigeon.url_launcher_windows.UrlLauncherApi.launchUrl',
+      StandardMessageCodec(),
+    );
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final launchedUrls = <Object?>[];
+    messenger.setMockDecodedMessageHandler(launchChannel, (message) async {
+      launchedUrls.add((message! as List<Object?>).single);
+      return <Object?>[true];
+    });
+    addTearDown(
+      () => messenger.setMockDecodedMessageHandler(launchChannel, null),
+    );
     final originalPicker = FilePickerPlatform.instance;
     final picker = TestFilePicker(directory: directory);
     FilePickerPlatform.instance = picker;
@@ -222,12 +264,139 @@ void registerCandidateWorkflowTests() {
       await tester.pumpAndSettle();
       final reopened = reopenRepository();
       expect(await reopened.readResume('integration-candidate'), bytes);
-      expect(
-        (await reopened.load()).candidates.single.cvFileName,
-        'resume-$index.png',
-      );
+      final stored = (await reopened.load()).candidates.single;
+      expect(stored.cvFileName, 'resume-$index.png');
+      expect(stored.linkedinUrl, 'https://linkedin.com/in/ada-lovelace');
+      expect(stored.location, 'Milan, Italy');
+      expect(stored.phone, '+393388852670');
     }
+    final card = find.text('Ada Lovelace');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await _waitFor(tester, find.byKey(const Key('candidate-profile')));
+    expect(find.text('Open CV'), findsOneWidget);
+    for (final key in ['open-candidate-linkedin', 'open-candidate-github']) {
+      final open = find.byKey(ValueKey(key));
+      await tester.ensureVisible(open);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+    }
+    expect(launchedUrls, [
+      'https://linkedin.com/in/ada-lovelace',
+      'https://github.com/ada-lovelace',
+    ]);
+    final close = find.byKey(const Key('candidate-details-close'));
+    await tester.tap(close);
+    await _waitUntilGone(tester, close);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('configures roles, filters candidates and confirms a rejection', (
+    tester,
+  ) async {
+    final initial = await repository.load();
+    final ada = initial.candidates.single;
+    await repository.saveCandidate(
+      Candidate(
+        id: 'another-candidate',
+        firstName: 'Grace',
+        lastName: 'Hopper',
+        stageId: 'new',
+        sourceId: ada.sourceId,
+        createdAt: ada.createdAt,
+        updatedAt: ada.updatedAt,
+      ),
+    );
+    await repository.moveCandidate(ada.id, 'screening');
+    await repository.saveInterviewFeedback(
+      ada.id,
+      stageId: 'screening',
+      decision: FeedbackDecision.negative,
+      notes: 'The experience does not match the role.',
+      feedbackSharedWithCandidate: true,
+    );
+    await startApp(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    final addRole = find.byKey(const Key('settings-add-role'));
+    await _waitFor(tester, addRole);
+    final roleFields = find.descendant(
+      of: find.byKey(const Key('settings-recruiting-roles')),
+      matching: find.byType(TextField),
+    );
+    for (final (index, name) in [
+      'Platform Engineer',
+      'Data Engineer',
+    ].indexed) {
+      await tester.tap(addRole);
+      await tester.pumpAndSettle();
+      await tester.enterText(roleFields.at(index), name);
+    }
+    final saveSettings = find.byKey(const Key('settings-save'));
+    await tester.ensureVisible(saveSettings);
+    await tester.tap(saveSettings);
+    await tester.pumpAndSettle();
+    final configured = await reopenRepository().load();
+    expect(configured.roles.map((role) => role.name), [
+      'Platform Engineer',
+      'Data Engineer',
+    ]);
+    final platformRole = configured.roles.first;
+
+    final sidebar = find.byType(NavigationRail);
+    await tester.tap(
+      find.descendant(
+        of: sidebar,
+        matching: find.byIcon(Icons.view_kanban_outlined),
+      ),
+    );
+    final adaCard = find.text('Ada Lovelace');
+    await _waitFor(tester, adaCard);
+    await tester.ensureVisible(adaCard);
+    await tester.tap(adaCard);
+    await _waitFor(tester, find.byKey(const Key('candidate-role-selector')));
+    await _selectRole(tester, 'candidate-role-selector', platformRole.name);
+    await tester.tap(find.text('Save candidate'));
+    await _waitFor(tester, find.text('Candidate profile saved'));
+    expect(
+      (await reopenRepository().load()).candidates
+          .firstWhere((person) => person.id == ada.id)
+          .roleId,
+      platformRole.id,
+    );
+    final close = find.byKey(const Key('candidate-details-close'));
+    await tester.tap(close);
+    await _waitUntilGone(tester, close);
+
+    await _selectRole(tester, 'pipeline-role-filter', platformRole.name);
+    expect(adaCard, findsOneWidget);
+    expect(find.text('Grace Hopper'), findsNothing);
+    await tester.tap(
+      find.descendant(of: sidebar, matching: find.byIcon(Icons.people_outline)),
+    );
+    await _waitFor(tester, find.byKey(const Key('candidates-role-filter')));
+    expect(adaCard, findsOneWidget);
+    expect(find.text('Grace Hopper'), findsNothing);
+
+    await tester.tap(adaCard);
+    final reject = find.byKey(const Key('quick-outcome-rejected'));
+    final confirm = find.byKey(const Key('quick-reject-confirm'));
+    await _waitFor(tester, reject);
+    await tester.tap(reject);
+    await _waitFor(tester, confirm);
+    await tester.tap(find.text('Cancel'));
+    await _waitUntilGone(tester, confirm);
+    expect(reject, findsOneWidget);
+    await tester.tap(reject);
+    await _waitFor(tester, confirm);
+    await tester.tap(confirm);
+    await _waitUntilGone(tester, reject);
+    final rejected = (await reopenRepository().load()).candidates.firstWhere(
+      (person) => person.id == ada.id,
+    );
+    expect(rejected.stageId, 'rejected');
+    expect(rejected.roleId, platformRole.id);
   });
 
   testWidgets(
@@ -243,9 +412,12 @@ void registerCandidateWorkflowTests() {
             widget is TextField && widget.decoration?.labelText == 'First name',
       );
       await tester.enterText(firstName, 'Grace');
-      await _openStep(tester, 'new');
+      final notes = find.byKey(const Key('open-cv-review-notes'));
+      await tester.ensureVisible(notes);
+      await tester.tap(notes);
+      await _waitFor(tester, find.byKey(const Key('feedback-step-new')));
       expect(tester.widget<TextField>(firstName).controller!.text, 'Grace');
-      expect(find.byKey(const Key('feedback-notes')), findsOneWidget);
+      expect(find.text('CV review notes (optional)'), findsOneWidget);
       await tester.tap(find.byKey(const Key('close-step-notes')));
       await _waitUntilGone(tester, find.byKey(const Key('feedback-notes')));
       expect(tester.widget<TextField>(firstName).controller!.text, 'Grace');
@@ -256,6 +428,13 @@ void registerCandidateWorkflowTests() {
         'Grace',
       );
       expect(firstName, findsOneWidget);
+      final advance = find.byKey(const Key('selection-advance-screening'));
+      await tester.ensureVisible(advance);
+      await tester.tap(advance);
+      await _waitUntilGone(tester, advance);
+      final advanced = (await reopenRepository().load()).candidates.single;
+      expect(advanced.stageId, 'screening');
+      expect(advanced.interviews, isEmpty);
       expect(tester.takeException(), isNull);
     },
   );
@@ -283,11 +462,15 @@ void registerCandidateWorkflowTests() {
       'Discard this interview draft.',
     );
     final previous = find.byKey(const Key('view-step-new'));
-    await tester.ensureVisible(previous);
-    await tester.tap(previous);
+    expect(previous, findsNothing);
+    final closeStep = find.byKey(const Key('close-step-notes'));
+    await tester.ensureVisible(closeStep);
+    await tester.pumpAndSettle();
+    await tester.tap(closeStep);
     await _waitFor(tester, find.text('Discard changes'));
     await tester.tap(find.text('Discard changes'));
-    await tester.pumpAndSettle();
+    await _waitFor(tester, previous);
+    await _openStep(tester, 'new');
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('feedback-notes')))
@@ -308,8 +491,22 @@ void registerCandidateWorkflowTests() {
   });
 
   testWidgets(
-    'hires with a meeting plan and persists reviews and calendar export',
+    'hires for an assigned role and persists reviews and calendar export',
     (tester) async {
+      final initial = await repository.load();
+      const hiredRole = RecruitingRole(
+        id: 'platform',
+        name: 'Platform Engineer',
+      );
+      const otherRole = RecruitingRole(id: 'data', name: 'Data Engineer');
+      await repository.saveConfiguration(
+        sources: initial.sources,
+        stages: initial.stages,
+        roles: [hiredRole, otherRole],
+      );
+      await repository.saveCandidate(
+        initial.candidates.single.copyWith(roleId: hiredRole.id),
+      );
       var current = 'new';
       for (final next in ['screening', 'technical', 'final', 'offer']) {
         await repository.saveInterviewFeedback(
@@ -338,10 +535,14 @@ void registerCandidateWorkflowTests() {
       FilePickerPlatform.instance = picker;
       addTearDown(() => FilePickerPlatform.instance = originalPicker);
       await startApp(tester);
-      await _openActions(tester);
-      await tester.tap(find.text('Move to stage'));
+      await _openActions(tester, openMenu: false);
+      final card = find.text('Ada Lovelace');
+      await tester.ensureVisible(card);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('candidate-move-hired')));
+      await tester.tap(card);
+      final hire = find.byKey(const Key('quick-outcome-hired'));
+      await _waitFor(tester, hire);
+      await tester.tap(hire);
       await _waitFor(tester, find.byKey(const Key('employment-plan-save')));
       for (final milestone in EmploymentPlan.milestones) {
         expect(
@@ -360,6 +561,27 @@ void registerCandidateWorkflowTests() {
         find.byKey(const Key('employment-plan-save')),
       );
       final employee = (await reopenRepository().load()).hiredPeople.single;
+      expect(employee.roleId, hiredRole.id);
+      expect(employee.interviews, hasLength(4));
+      expect(employee.latestFeedbackFor('technical')?.notes, 'Proceed.');
+      final close = find.byKey(const Key('candidate-details-close'));
+      await tester.tap(close);
+      await _waitUntilGone(tester, close);
+      expect(find.byKey(const Key('candidate-board-stages')), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.people_outline),
+          matching: find.byType(Badge),
+        ),
+        findsNothing,
+      );
+      final showHired = find.byKey(const Key('show-hired-candidates'));
+      await tester.tap(showHired);
+      await tester.pumpAndSettle();
+      await _openActions(tester, openMenu: false);
+      await tester.tap(showHired);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('candidate-board-stages')), findsNothing);
       final hiringCalendar = await picker.exported!.readAsString();
       expect(hiringCalendar, contains('DTSTART:20260228T150000'));
       expect('DURATION:PT1H'.allMatches(hiringCalendar), hasLength(4));
@@ -373,6 +595,13 @@ void registerCandidateWorkflowTests() {
         DateTime(2026, 2, 28, 15),
       );
       await tester.tap(find.byKey(const Key('navigation-hired-people')));
+      await _waitFor(tester, find.byKey(const Key('hired-people-role-filter')));
+      await _selectRole(tester, 'hired-people-role-filter', otherRole.name);
+      expect(
+        find.byKey(const Key('hired-person-integration-candidate')),
+        findsNothing,
+      );
+      await _selectRole(tester, 'hired-people-role-filter', hiredRole.name);
       await _waitFor(
         tester,
         find.byKey(const Key('hired-person-integration-candidate')),
@@ -524,10 +753,13 @@ void registerCandidateWorkflowTests() {
         ('final', 'offer'),
       ]) {
         await _openFeedback(tester);
-        await tester.enterText(
-          find.byKey(const Key('feedback-notes')),
-          'Strong interview.',
+        final notes = find.byKey(const Key('feedback-notes'));
+        final save = find.byKey(const Key('feedback-save'));
+        expect(
+          tester.getTopLeft(save).dy - tester.getBottomLeft(notes).dy,
+          inInclusiveRange(0, 24),
         );
+        await tester.enterText(notes, 'Strong interview.');
         await tester.tap(find.byKey(const Key('feedback-decision-positive')));
         await tester.pumpAndSettle();
         await _saveFeedback(tester);
@@ -595,7 +827,16 @@ void registerCandidateWorkflowTests() {
         reopened.latestFeedbackFor('technical')!.notes,
         'Strong interview. Updated after saving.',
       );
-      await tester.tap(find.byKey(const Key('view-step-offer')));
+      final offerStep = find.byKey(const Key('view-step-offer'));
+      expect(offerStep, findsNothing);
+      expect(find.byKey(const Key('selected-interview-date')), findsOneWidget);
+      final closeStep = find.byKey(const Key('close-step-notes'));
+      await tester.ensureVisible(closeStep);
+      await tester.pumpAndSettle();
+      await tester.tap(closeStep);
+      await _waitFor(tester, offerStep);
+      await tester.ensureVisible(offerStep);
+      await tester.tap(offerStep);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('feedback-step-offer')), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -734,8 +975,7 @@ void registerCandidateWorkflowTests() {
     tester,
   ) async {
     await startApp(tester);
-    await _openActions(tester);
-    await tester.tap(find.text('Interview & feedback'));
+    await tester.tap(find.text('Ada Lovelace'));
     await _waitFor(tester, find.byKey(const Key('candidate-profile')));
     expect(find.byKey(const Key('feedback-notes')), findsNothing);
     expect(find.text('CURRENT STEP'), findsNothing);
@@ -850,7 +1090,7 @@ void registerCandidateWorkflowTests() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('protects unsaved notes and explains blocked stage transitions', (
+  testWidgets('protects draft CV notes and supports dragging without notes', (
     tester,
   ) async {
     await startApp(tester);
@@ -880,9 +1120,19 @@ void registerCandidateWorkflowTests() {
       isEmpty,
     );
 
-    await _openActions(tester);
-    expect(find.text('Move to stage'), findsNothing);
-    expect((await reopenRepository().load()).candidates.single.stageId, 'new');
+    final card = find.text('Ada Lovelace');
+    final nextColumn = find.text('Introductory interview');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      card,
+      tester.getCenter(nextColumn) - tester.getCenter(card),
+      kind: PointerDeviceKind.mouse,
+    );
+    await _waitFor(tester, find.text('Add feedback'));
+    final advanced = (await reopenRepository().load()).candidates.single;
+    expect(advanced.stageId, 'screening');
+    expect(advanced.interviews, isEmpty);
     expect(tester.takeException(), isNull);
   });
 

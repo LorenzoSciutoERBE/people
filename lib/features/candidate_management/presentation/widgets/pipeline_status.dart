@@ -6,9 +6,14 @@ import 'candidate_dialog_support.dart';
 
 /// Operational status stays visible even when evaluation scores are hidden.
 class PipelineStatus extends StatelessWidget {
-  const PipelineStatus({super.key, required this.candidate});
+  const PipelineStatus({
+    super.key,
+    required this.candidate,
+    this.showInterviewDate = true,
+  });
 
   final Candidate candidate;
+  final bool showInterviewDate;
 
   @override
   Widget build(BuildContext context) {
@@ -40,13 +45,11 @@ class PipelineStatus extends StatelessWidget {
     }.contains(candidate.stageId)) {
       if (current == null || current.decision == FeedbackDecision.pending) {
         final details = <String>[localization.pipelineAwaitingFeedback];
-        if (current?.scheduledAt?.toLocal() case final appointment?) {
+        if (current?.scheduledAt?.toLocal() case final appointment?
+            when showInterviewDate) {
           details.add(
             '${MaterialLocalizations.of(context).formatMediumDate(appointment)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(appointment))}',
           );
-        }
-        if (current != null && current.interviewer.isNotEmpty) {
-          details.add(current.interviewer);
         }
         label = details.join(' · ');
         icon = Icons.rate_review_outlined;

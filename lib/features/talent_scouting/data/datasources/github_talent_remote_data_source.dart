@@ -166,8 +166,7 @@ class GitHubTalentRemoteDataSource {
       return [
         for (final account in accounts)
           if (account is Map<String, Object?>)
-            if (SocialProfileLink.tryParse(account['url']) case final link?)
-              link,
+            ?SocialProfileLink.tryParse(account['url']),
       ];
     } on FormatException {
       if (strict) rethrow;

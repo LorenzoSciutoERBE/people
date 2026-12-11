@@ -74,7 +74,6 @@ String candidateRepositoryErrorMessage(
   AppLocalizations localization,
   CandidateRepositoryException error,
 ) => switch (error.code) {
-  'cv_review_required' => localization.pipelineCvRequired,
   'candidate_feedback_required' => localization.pipelineCommunicationRequired,
   'positive_feedback_required' => localization.candidateMoveForwardBlocked,
   'negative_feedback_required' => localization.candidateRejectBlocked,
@@ -83,12 +82,25 @@ String candidateRepositoryErrorMessage(
   'invalid_stage_transition' => localization.candidateTransitionBlocked,
   'employee_review_invalid' => localization.employeeReviewRequired,
   'employment_plan_invalid' => localization.employmentPlanInvalid,
+  'invalid_roles' => localization.candidateRolesInvalid,
+  'role_in_use' => localization.candidateRoleInUse,
+  'role_unavailable' => localization.candidateRoleUnavailable,
   _ => localization.candidateActionFailed,
 };
 
-void showCandidateActionError(BuildContext context) {
+void showCandidateActionError(
+  BuildContext context, [
+  CandidateRepositoryException? error,
+]) {
+  final localization = AppLocalizations.of(context);
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(AppLocalizations.of(context).candidateActionFailed)),
+    SnackBar(
+      content: Text(
+        error == null
+            ? localization.candidateActionFailed
+            : candidateRepositoryErrorMessage(localization, error),
+      ),
+    ),
   );
 }
 
@@ -245,7 +257,8 @@ class CandidateProfileControllers {
        ),
        github = TextEditingController(text: candidate?.githubUrl ?? ''),
        linkedin = TextEditingController(text: candidate?.linkedinUrl ?? ''),
-       sourceId = candidate?.sourceId ?? defaultSourceId;
+       sourceId = candidate?.sourceId ?? defaultSourceId,
+       roleId = candidate?.roleId;
 
   final TextEditingController firstName;
   final TextEditingController lastName;
@@ -258,6 +271,7 @@ class CandidateProfileControllers {
   final TextEditingController github;
   final TextEditingController linkedin;
   String sourceId;
+  String? roleId;
   String? firstNameError;
   String? experienceError;
 
@@ -277,6 +291,7 @@ class CandidateProfileControllers {
   List<String> get snapshot => [
     for (final controller in all) controller.text,
     sourceId,
+    roleId ?? '',
   ];
 
   void addListener(VoidCallback listener) {
@@ -330,6 +345,8 @@ class CandidateProfileControllers {
         githubUrl: github.text.trim(),
         linkedinUrl: linkedin.text.trim(),
         sourceId: sourceId,
+        roleId: roleId,
+        clearRole: roleId == null,
         cvFileName: cvFileName ?? existing.cvFileName,
         updatedAt: now,
       );
@@ -348,6 +365,7 @@ class CandidateProfileControllers {
       linkedinUrl: linkedin.text.trim(),
       stageId: '',
       sourceId: sourceId,
+      roleId: roleId,
       createdAt: now,
       updatedAt: now,
       cvFileName: cvFileName,

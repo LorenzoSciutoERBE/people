@@ -281,8 +281,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ExpansionTile), findsNothing);
     expect(find.byKey(const Key('feedback-decision-positive')), findsOneWidget);
-    expect(find.byKey(const Key('interview-interviewer')), findsOneWidget);
-    expect(find.byKey(const Key('interview-schedule')), findsOneWidget);
+    expect(find.byKey(const Key('interview-interviewer')), findsNothing);
+    expect(find.byKey(const Key('interview-time')), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('feedback-notes')),
       'Updated technical feedback.',
@@ -351,7 +351,7 @@ void main() {
       expect(find.text('Edited notes.'), findsOneWidget);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('feedback-save')));
-      await tester.tap(find.text('Save feedback'));
+      await tester.tap(find.byKey(const Key('feedback-save')));
       await tester.pumpAndSettle();
       expect(find.text('Edited notes.'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('selection-edit-step')));
@@ -394,7 +394,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(600, 440);
     await tester.pumpAndSettle();
-    final save = find.text('Save feedback');
+    final save = find.byKey(const Key('feedback-save'));
     await tester.ensureVisible(save);
     await tester.pumpAndSettle();
     expect(save.hitTestable(), findsOneWidget);

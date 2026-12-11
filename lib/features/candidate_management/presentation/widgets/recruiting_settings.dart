@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recruiting_data.dart';
+import '../../domain/failures/candidate_repository_exception.dart';
 import '../providers/candidate_management_providers.dart';
 import 'candidate_dialog_support.dart';
 import 'candidate_status_widgets.dart';
@@ -24,8 +25,11 @@ class RecruitingSettings extends ConsumerStatefulWidget {
 class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
   final Map<String, TextEditingController> _sourceControllers = {};
   final Map<String, TextEditingController> _stageControllers = {};
+  final Map<String, TextEditingController> _roleControllers = {};
+  final Set<String> _newRoleIds = {};
   List<CandidateSource>? _sources;
   List<HiringStage>? _stages;
+  List<RecruitingRole> _roles = [];
   bool _saving = false;
 
   @override
@@ -34,6 +38,9 @@ class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
       controller.dispose();
     }
     for (final controller in _stageControllers.values) {
+      controller.dispose();
+    }
+    for (final controller in _roleControllers.values) {
       controller.dispose();
     }
     super.dispose();
@@ -54,6 +61,8 @@ class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _rolesCard(localization),
+                  const SizedBox(height: 18),
                   _sourcesCard(localization),
                   const SizedBox(height: 18),
                   _stagesCard(localization),
@@ -61,6 +70,7 @@ class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: FilledButton.icon(
+                      key: const Key('settings-save'),
                       onPressed: _saving ? null : _save,
                       icon: _saving
                           ? const SizedBox(
@@ -85,6 +95,81 @@ class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
       loading: () => const Center(child: CircularProgressIndicator()),
     );
   }
+
+  Widget _rolesCard(AppLocalizations localization) => Card(
+    key: const Key('settings-recruiting-roles'),
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  localization.candidateRolesTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              TextButton.icon(
+                key: const Key('settings-add-role'),
+                onPressed: _saving ? null : _addRole,
+                icon: const Icon(Icons.add),
+                label: Text(localization.candidateRoleAdd),
+              ),
+            ],
+          ),
+          if (_roles.isEmpty) Text(localization.candidateRolesEmpty),
+          for (final (index, role) in _roles.indexed)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: ValueKey('settings-role-name-${role.id}'),
+                      controller: _roleControllers[role.id],
+                      readOnly: _saving,
+                      decoration: InputDecoration(
+                        labelText: localization.candidateRoleName,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Semantics(
+                    label: localization.candidateRoleOpen,
+                    child: Switch(
+                      key: ValueKey('settings-role-open-${role.id}'),
+                      value: role.isOpen,
+                      onChanged: _saving
+                          ? null
+                          : (isOpen) => setState(() {
+                              _roles[index] = RecruitingRole(
+                                id: role.id,
+                                name: role.name,
+                                isOpen: isOpen,
+                              );
+                            }),
+                    ),
+                  ),
+                  Text(
+                    role.isOpen
+                        ? localization.candidateRoleOpen
+                        : localization.candidateRoleClosed,
+                  ),
+                  if (_newRoleIds.contains(role.id))
+                    IconButton(
+                      tooltip: localization.candidateDelete,
+                      onPressed: _saving ? null : () => _removeDraftRole(role),
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _sourcesCard(AppLocalizations localization) => Card(
     child: Padding(
@@ -201,6 +286,10 @@ class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
     if (_sources != null && _stages != null) return;
     _sources = [...data.sources];
     _stages = data.orderedStages;
+    _roles = [...data.roles];
+    for (final role in data.roles) {
+      _roleControllers[role.id] = TextEditingController(text: role.name);
+    }
     for (final source in data.sources) {
       _sourceControllers[source.id] = TextEditingController(
         text: localizedSourceName(localization, source),
@@ -211,6 +300,23 @@ class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
         text: localizedStageName(localization, stage),
       );
     }
+  }
+
+  void _addRole() {
+    final id = const Uuid().v4();
+    setState(() {
+      _roles.add(RecruitingRole(id: id, name: ''));
+      _roleControllers[id] = TextEditingController();
+      _newRoleIds.add(id);
+    });
+  }
+
+  void _removeDraftRole(RecruitingRole role) {
+    setState(() {
+      _roles.remove(role);
+      _newRoleIds.remove(role.id);
+      _roleControllers.remove(role.id)?.disposeAfterFrame();
+    });
   }
 
   void _addSource() {
@@ -257,26 +363,43 @@ class _RecruitingSettingsState extends ConsumerState<RecruitingSettings> {
           terminalOutcome: stage.terminalOutcome,
         ),
     ];
+    final roles = [
+      for (final role in _roles)
+        RecruitingRole(
+          id: role.id,
+          name: _roleControllers[role.id]!.text.trim(),
+          isOpen: role.isOpen,
+        ),
+    ];
     try {
       final controller = ref.read(
         candidateManagementControllerProvider.notifier,
       );
-      await controller.saveConfiguration(sources: sources, stages: stages);
+      await controller.saveConfiguration(
+        sources: sources,
+        stages: stages,
+        roles: roles,
+      );
       if (mounted) {
-        for (final controller in _sourceControllers.values) {
-          controller.disposeAfterFrame();
+        for (final controllers in [
+          _sourceControllers,
+          _stageControllers,
+          _roleControllers,
+        ]) {
+          for (final controller in controllers.values) {
+            controller.disposeAfterFrame();
+          }
+          controllers.clear();
         }
-        for (final controller in _stageControllers.values) {
-          controller.disposeAfterFrame();
-        }
-        _sourceControllers.clear();
-        _stageControllers.clear();
         setState(() {
           _sources = null;
           _stages = null;
+          _newRoleIds.clear();
         });
       }
-    } on Object {
+    } on CandidateRepositoryException catch (error) {
+      if (mounted) showCandidateActionError(context, error);
+    } on Exception {
       if (mounted) showCandidateActionError(context);
     } finally {
       if (mounted) setState(() => _saving = false);

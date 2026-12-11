@@ -119,10 +119,7 @@ void main() {
           find.byKey(const Key('pipeline-outcome-pending')),
           findsOneWidget,
         );
-        expect(
-          find.text('Technical interviewer'),
-          hasSchedule ? findsOneWidget : findsNothing,
-        );
+        expect(find.text('Technical interviewer'), findsNothing);
         expect(find.byKey(const Key('selection-advance-final')), findsNothing);
         final communication = find.byKey(
           const Key('feedback-shared-technical'),
@@ -137,12 +134,31 @@ void main() {
           isTrue,
         );
         expect(
+          repository.data.candidates.single
+              .latestFeedbackFor('technical')!
+              .interviewer,
+          hasSchedule ? 'Technical interviewer' : '',
+        );
+        expect(
           find.byKey(const Key('selection-advance-final')),
           findsOneWidget,
         );
         expect(find.text('Candidate feedback shared'), findsWidgets);
         expect(find.text('Add feedback'), findsNothing);
-        expect(find.text('Add interview date (optional)'), findsNothing);
+        final date = find.byKey(const Key('selected-interview-date'));
+        expect(date, findsOneWidget);
+        expect(find.byKey(const Key('pipeline-date-technical')), findsNothing);
+        expect(
+          tester.getTopLeft(date).dy,
+          lessThan(
+            tester
+                .getTopLeft(
+                  find.byKey(const Key('feedback-readonly-technical')),
+                )
+                .dy,
+          ),
+        );
+        expect(find.byKey(const Key('interview-time')), findsNothing);
         expect(
           find.byKey(const Key('selection-advance-rejected')),
           findsNothing,

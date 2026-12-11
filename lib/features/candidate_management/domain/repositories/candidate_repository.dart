@@ -38,6 +38,7 @@ abstract interface class CandidateRepository {
   Future<void> saveConfiguration({
     required List<CandidateSource> sources,
     required List<HiringStage> stages,
+    List<RecruitingRole>? roles,
   });
 
   Future<List<int>?> readResume(String candidateId);

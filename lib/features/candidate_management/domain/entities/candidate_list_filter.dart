@@ -55,19 +55,14 @@ class CandidateListFilter {
 
   /// Returns the matching candidates in the requested order.
   List<Candidate> apply(List<Candidate> candidates, List<HiringStage> stages) {
-    final stageOrder = <String, int>{
-      for (final stage in stages) stage.id: stage.order,
+    final stagesById = <String, HiringStage>{
+      for (final stage in stages) stage.id: stage,
     };
     final needle = text.trim().toLowerCase();
     final result = candidates
         .where(
-          (candidate) => _matches(
-            candidate,
-            needle,
-            isInterview: stages.any(
-              (stage) => stage.id == candidate.stageId && stage.isInterview,
-            ),
-          ),
+          (candidate) =>
+              _matches(candidate, needle, stage: stagesById[candidate.stageId]),
         )
         .toList();
     result.sort(switch (sort) {
@@ -77,9 +72,10 @@ class CandidateListFilter {
       CandidateSort.name => (a, b) => a.fullName.toLowerCase().compareTo(
         b.fullName.toLowerCase(),
       ),
-      CandidateSort.stage => (a, b) => (stageOrder[a.stageId] ?? 0).compareTo(
-        stageOrder[b.stageId] ?? 0,
-      ),
+      CandidateSort.stage =>
+        (a, b) => (stagesById[a.stageId]?.order ?? 0).compareTo(
+          stagesById[b.stageId]?.order ?? 0,
+        ),
     });
     return result;
   }
@@ -87,12 +83,12 @@ class CandidateListFilter {
   bool _matches(
     Candidate candidate,
     String needle, {
-    required bool isInterview,
+    required HiringStage? stage,
   }) {
     if (stageId != null && candidate.stageId != stageId) return false;
     if (sourceId != null && candidate.sourceId != sourceId) return false;
     if (withResumeOnly && !candidate.hasResume) return false;
-    if (!_matchesFeedback(candidate, isInterview: isInterview)) return false;
+    if (!_matchesFeedback(candidate, stage)) return false;
     if (needle.isEmpty) return true;
     final haystack = <String>[
       candidate.fullName,
@@ -104,21 +100,24 @@ class CandidateListFilter {
     return needle.split(RegExp(r'\s+')).every(haystack.contains);
   }
 
-  bool _matchesFeedback(Candidate candidate, {required bool isInterview}) {
+  bool _matchesFeedback(Candidate candidate, HiringStage? stage) {
     if (feedback == CandidateFeedbackFilter.any) return true;
     final decision = candidate.latestFeedbackFor(candidate.stageId)?.decision;
     return switch (feedback) {
       CandidateFeedbackFilter.any => true,
       CandidateFeedbackFilter.missing =>
-        isInterview &&
+        stage?.isInterview == true &&
             (decision == null || decision == FeedbackDecision.pending),
       CandidateFeedbackFilter.positive => decision == FeedbackDecision.positive,
-      CandidateFeedbackFilter.communicationPending => candidate.interviews.any(
-        (record) =>
-            record.stageId != 'new' &&
-            record.decision != FeedbackDecision.pending &&
-            !record.feedbackSharedWithCandidate,
-      ),
+      CandidateFeedbackFilter.communicationPending =>
+        (stage?.terminalOutcome ?? TerminalOutcome.active) ==
+                TerminalOutcome.active &&
+            candidate.interviews.any(
+              (record) =>
+                  record.stageId != 'new' &&
+                  record.decision != FeedbackDecision.pending &&
+                  !record.feedbackSharedWithCandidate,
+            ),
       CandidateFeedbackFilter.negative => decision == FeedbackDecision.negative,
     };
   }
