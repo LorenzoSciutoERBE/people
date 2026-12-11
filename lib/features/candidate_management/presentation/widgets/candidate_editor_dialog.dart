@@ -8,12 +8,19 @@ import '../../domain/failures/candidate_repository_exception.dart';
 import '../../domain/usecases/parse_resume_contact.dart';
 import '../providers/candidate_management_providers.dart';
 import 'candidate_dialog_support.dart';
+import 'candidate_role_field.dart';
 
 class CandidateEditorDialog extends ConsumerStatefulWidget {
-  const CandidateEditorDialog({super.key, required this.data, this.candidate});
+  const CandidateEditorDialog({
+    super.key,
+    required this.data,
+    this.candidate,
+    this.initialRoleId,
+  });
 
   final RecruitingData data;
   final Candidate? candidate;
+  final String? initialRoleId;
 
   @override
   ConsumerState<CandidateEditorDialog> createState() =>
@@ -40,6 +47,10 @@ class _CandidateEditorDialogState extends ConsumerState<CandidateEditorDialog> {
           .firstWhere((source) => source.isActive)
           .id,
     );
+    if (widget.data.roleFor(widget.initialRoleId) case final role?
+        when candidate == null && role.isOpen) {
+      _form.roleId = role.id;
+    }
     _cvFileName = candidate?.cvFileName;
   }
 
@@ -88,6 +99,18 @@ class _CandidateEditorDialogState extends ConsumerState<CandidateEditorDialog> {
                 _form.lastName,
                 localization.candidateLastName,
                 width: 350,
+              ),
+              SizedBox(
+                width: 350,
+                child: CandidateRoleField(
+                  key: const Key('candidate-role-selector'),
+                  roles: widget.data.roles,
+                  value: _form.roleId,
+                  assignedRoleId: candidate?.roleId,
+                  onChanged: _saving
+                      ? null
+                      : (roleId) => setState(() => _form.roleId = roleId),
+                ),
               ),
               _field(_form.email, localization.candidateEmail, width: 350),
               _field(_form.phone, localization.candidatePhone, width: 350),
@@ -307,12 +330,20 @@ class _CandidateEditorDialogState extends ConsumerState<CandidateEditorDialog> {
   /// Fills empty contact fields only; extracted text is not persisted.
   bool _applyContact(String text) {
     final contact = const ParseResumeContact()(text);
-    if (_form.firstName.text.isEmpty) _form.firstName.text = contact.firstName;
-    if (_form.lastName.text.isEmpty) _form.lastName.text = contact.lastName;
-    if (_form.email.text.isEmpty) _form.email.text = contact.email;
-    return contact.firstName.isNotEmpty ||
-        contact.lastName.isNotEmpty ||
-        contact.email.isNotEmpty;
+    final fields = [
+      (_form.firstName, contact.firstName),
+      (_form.lastName, contact.lastName),
+      (_form.email, contact.email),
+      (_form.phone, contact.phone),
+      (_form.linkedin, contact.linkedinUrl),
+      (_form.location, contact.location),
+    ];
+    for (final (controller, value) in fields) {
+      if (value.isNotEmpty && controller.text.trim().isEmpty) {
+        controller.text = value;
+      }
+    }
+    return fields.any((field) => field.$2.isNotEmpty);
   }
 
   Future<void> _save() async {
@@ -330,7 +361,12 @@ class _CandidateEditorDialogState extends ConsumerState<CandidateEditorDialog> {
           .read(candidateManagementControllerProvider.notifier)
           .saveCandidate(candidate, cvBytes: _cvBytes);
       if (mounted) Navigator.pop(context);
-    } on Object {
+    } on CandidateRepositoryException catch (error) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showCandidateActionError(context, error);
+      }
+    } on Exception {
       if (mounted) {
         setState(() => _saving = false);
         showCandidateActionError(context);

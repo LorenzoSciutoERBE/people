@@ -43,8 +43,13 @@ class CandidateActionsMenu extends ConsumerWidget {
           ),
         if (feedbackEnabled)
           PopupMenuItem(
+            key: ValueKey('candidate-notes-${candidate.id}'),
             value: 'feedback',
-            child: Text(localization.candidateFeedback),
+            child: Text(
+              stage.id == 'new'
+                  ? localization.candidateCvNotes
+                  : localization.candidateFeedback,
+            ),
           ),
         if (stage.isOfferStage)
           PopupMenuItem(
@@ -78,7 +83,11 @@ class CandidateActionsMenu extends ConsumerWidget {
               CandidateEditorDialog(data: data, candidate: candidate),
         );
       case 'feedback':
-        await CandidateDetailsPage.open(context, candidate.id);
+        await CandidateDetailsPage.open(
+          context,
+          candidate.id,
+          initialStepId: stage.id == 'new' ? stage.id : null,
+        );
       case 'move':
         final data = ref
             .read(candidateManagementControllerProvider)

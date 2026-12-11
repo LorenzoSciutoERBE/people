@@ -22,7 +22,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String employmentRemindersCount(int count) {
-    return '$count follow-up meetings need your attention';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count overdue follow-up meetings',
+      one: '1 overdue follow-up meeting',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -97,7 +103,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get employmentRemindersInfo =>
-      'In-app reminders show meetings due within 7 days and overdue meetings. Calendar exports include reminders 1 day and 15 minutes before each meeting.';
+      'In-app reminders show overdue meetings that are still marked as incomplete. Calendar exports include reminders 1 day and 15 minutes before each meeting.';
 
   @override
   String get hiredPeopleTitle => 'Hired people';
@@ -399,6 +405,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get candidateBoardTitle => 'Hiring pipeline';
 
   @override
+  String get candidatesShowHired => 'Show hired';
+
+  @override
+  String get candidatesShowRejected => 'Show rejected';
+
+  @override
   String get candidateAdd => 'Add candidate';
 
   @override
@@ -488,7 +500,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get candidateOcrNoContacts =>
-      'Text was extracted, but no name or email was identified. Review the extracted text and enter the contact details manually.';
+      'Text was extracted, but no contact details were identified. Review the extracted text and enter the details manually.';
 
   @override
   String get candidateOcrNoText =>
@@ -619,6 +631,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get candidateSourcesTitle => 'Candidate sources';
+
+  @override
+  String get candidateRolesTitle => 'Recruiting roles';
+
+  @override
+  String get candidateRolesEmpty => 'Add the roles you are recruiting for.';
+
+  @override
+  String get candidateRoleAdd => 'Add role';
+
+  @override
+  String get candidateRoleName => 'Role name';
+
+  @override
+  String get candidateRoleOpen => 'Open';
+
+  @override
+  String get candidateRoleClosed => 'Closed';
+
+  @override
+  String get candidateRoleLabel => 'Recruiting role';
+
+  @override
+  String get candidateRoleUnassigned => 'No role assigned';
+
+  @override
+  String get candidateRoleFilterLabel => 'Filter by role';
+
+  @override
+  String get candidateRoleAll => 'All roles';
+
+  @override
+  String candidateRoleClosedLabel(String role) {
+    return '$role (closed)';
+  }
+
+  @override
+  String get candidateRolesInvalid => 'Enter a different name for each role.';
+
+  @override
+  String get candidateRoleInUse =>
+      'Close roles with assigned candidates to keep their history.';
+
+  @override
+  String get candidateRoleUnavailable =>
+      'Select an open role or clear the role assignment.';
+
+  @override
+  String get candidateOtherDetails => 'Other personal details';
+
+  @override
+  String get candidateHireAction => 'Hire';
+
+  @override
+  String get candidateRejectAction => 'Reject';
+
+  @override
+  String candidateRejectConfirm(String candidate) {
+    return 'Mark $candidate as rejected and close this selection process?';
+  }
 
   @override
   String get candidateStagesTitle => 'Hiring stages';
@@ -774,7 +846,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get candidateOpenResume => 'Open CV';
 
   @override
-  String get candidateOpenProfile => 'Open profile';
+  String get candidateOpenGithub => 'Open GitHub profile in browser';
+
+  @override
+  String get candidateOpenLinkedin => 'Open LinkedIn profile in browser';
+
+  @override
+  String get candidateProfileLinkError =>
+      'Check the profile URL and try again.';
 
   @override
   String get candidateActionFailed =>
@@ -820,22 +899,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pipelineInterviewer => 'Feedback author (optional)';
-
-  @override
-  String get pipelineSchedule => 'Add interview date (optional)';
-
-  @override
-  String get pipelineOptionalDetails => 'Optional interview details';
+  String get candidateInterviewTimeOptional => 'Add interview time (optional)';
 
   @override
   String pipelineViewStep(String stage) {
     return 'Open $stage';
   }
-
-  @override
-  String get pipelineCvRequired =>
-      'Save your CV review notes before scheduling the introductory interview. No decision is needed at this stage.';
 
   @override
   String get pipelineCommunicationRequired =>
@@ -848,7 +917,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pipelineFeedbackShared => 'Candidate feedback shared';
 
   @override
-  String get pipelineReviewCv => 'Review CV and add initial notes';
+  String get pipelineReviewCv => 'Review CV';
 
   @override
   String get pipelineAwaitingFeedback => 'Add feedback';
@@ -877,8 +946,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pipelineCompletedSteps => 'Previous steps';
 
   @override
-  String get pipelineCvDescription =>
-      'Read the CV and capture your first impressions. Then arrange the introductory interview; no approval decision is needed here.';
+  String get candidateCvNotes => 'CV review notes';
+
+  @override
+  String get candidateCvNotesOptional => 'CV review notes (optional)';
+
+  @override
+  String get candidateCvNotesEmpty => 'No CV review notes yet.';
+
+  @override
+  String get candidateCvNotesSave => 'Save CV notes';
 
   @override
   String get pipelineInterviewDescription =>

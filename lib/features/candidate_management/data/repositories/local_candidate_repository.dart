@@ -50,6 +50,12 @@ class LocalCandidateRepository implements CandidateRepository {
         final existing = data.candidates
             .where((value) => value.id == candidate.id)
             .firstOrNull;
+        if (candidate.roleId case final roleId?) {
+          final role = data.roleFor(roleId);
+          if (role == null || (!role.isOpen && existing?.roleId != roleId)) {
+            throw const CandidateRepositoryException('role_unavailable');
+          }
+        }
         // Pipeline progress, interviews, offer and the stored CV are owned by
         // the repository; edits cannot overwrite them.
         var storedCandidate = existing == null
@@ -183,7 +189,7 @@ class LocalCandidateRepository implements CandidateRepository {
   }) => _serialize(() async {
     final data = await _readSnapshot();
     final candidate = _candidate(data, candidateId);
-    if (!data.requiresFeedback(stageId)) {
+    if (!data.supportsFeedback(stageId)) {
       throw const CandidateRepositoryException('feedback_not_allowed');
     }
     // Each stage holds a single feedback; saving again edits it in place.
@@ -249,13 +255,7 @@ class LocalCandidateRepository implements CandidateRepository {
         throw const CandidateRepositoryException('employment_plan_invalid');
       }
     } else {
-      if (currentStage.id == 'new') {
-        if (destination.terminalOutcome == TerminalOutcome.rejected ||
-            feedback == null ||
-            feedback.notes.trim().isEmpty) {
-          throw const CandidateRepositoryException('cv_review_required');
-        }
-      } else if (!currentStage.isOfferStage) {
+      if (currentStage.id != 'new' && !currentStage.isOfferStage) {
         final requiredDecision =
             destination.terminalOutcome == TerminalOutcome.rejected
             ? FeedbackDecision.negative
@@ -343,11 +343,15 @@ class LocalCandidateRepository implements CandidateRepository {
   Future<void> saveConfiguration({
     required List<CandidateSource> sources,
     required List<HiringStage> stages,
+    List<RecruitingRole>? roles,
   }) => _serialize(() async {
     final data = await _readSnapshot();
     _validateSources(sources, data.candidates);
     _validateStages(stages, data.candidates);
-    await _writeSnapshot(data.copyWith(sources: sources, stages: stages));
+    if (roles != null) _validateRoles(roles, data.candidates);
+    await _writeSnapshot(
+      data.copyWith(sources: sources, stages: stages, roles: roles),
+    );
   });
 
   @override
@@ -458,6 +462,23 @@ class LocalCandidateRepository implements CandidateRepository {
           actual.name.trim().isEmpty) {
         throw const CandidateRepositoryException('invalid_pipeline');
       }
+    }
+  }
+
+  void _validateRoles(List<RecruitingRole> roles, List<Candidate> candidates) {
+    final ids = roles.map((role) => role.id).toSet();
+    final names = roles.map((role) => role.name.trim().toLowerCase()).toSet();
+    if (ids.length != roles.length ||
+        names.length != roles.length ||
+        ids.any((id) => id.trim().isEmpty) ||
+        names.contains('')) {
+      throw const CandidateRepositoryException('invalid_roles');
+    }
+    if (candidates.any(
+      (candidate) =>
+          candidate.roleId != null && !ids.contains(candidate.roleId),
+    )) {
+      throw const CandidateRepositoryException('role_in_use');
     }
   }
 

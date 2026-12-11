@@ -5,6 +5,18 @@ enum FeedbackDecision { pending, positive, negative }
 
 enum TerminalOutcome { active, hired, rejected }
 
+class RecruitingRole {
+  const RecruitingRole({
+    required this.id,
+    required this.name,
+    this.isOpen = true,
+  });
+
+  final String id;
+  final String name;
+  final bool isOpen;
+}
+
 enum OfferStatus { draft, sent, accepted, declined }
 
 class CandidateSource {
@@ -155,6 +167,7 @@ class Candidate {
     this.yearsOfExperience,
     this.githubUrl = '',
     this.linkedinUrl = '',
+    this.roleId,
     this.cvFileName,
     this.cvStorageKey,
     this.interviews = const <InterviewRecord>[],
@@ -177,6 +190,7 @@ class Candidate {
   final String linkedinUrl;
   final String stageId;
   final String sourceId;
+  final String? roleId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final String? cvFileName;
@@ -221,6 +235,8 @@ class Candidate {
     String? linkedinUrl,
     String? stageId,
     String? sourceId,
+    String? roleId,
+    bool clearRole = false,
     DateTime? updatedAt,
     String? cvFileName,
     String? cvStorageKey,
@@ -246,6 +262,7 @@ class Candidate {
     linkedinUrl: linkedinUrl ?? this.linkedinUrl,
     stageId: stageId ?? this.stageId,
     sourceId: sourceId ?? this.sourceId,
+    roleId: clearRole ? null : roleId ?? this.roleId,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     cvFileName: cvFileName ?? this.cvFileName,
@@ -263,25 +280,41 @@ class RecruitingData {
     required this.candidates,
     required this.sources,
     required this.stages,
+    this.roles = const <RecruitingRole>[],
     this.favorites = const <FavoriteTalent>[],
   });
 
   final List<Candidate> candidates;
   final List<CandidateSource> sources;
   final List<HiringStage> stages;
+  final List<RecruitingRole> roles;
   final List<FavoriteTalent> favorites;
 
-  List<Candidate> get hiredPeople {
-    final hiredIds = stages
-        .where((stage) => stage.terminalOutcome == TerminalOutcome.hired)
-        .map((stage) => stage.id)
-        .toSet();
+  List<Candidate> candidatesInStages(
+    Iterable<HiringStage> stages, {
+    String? roleId,
+  }) {
+    final stageIds = stages.map((stage) => stage.id).toSet();
     return candidates
-        .where((candidate) => hiredIds.contains(candidate.stageId))
-        .toList()
-      ..sort(
-        (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
-      );
+        .where(
+          (candidate) =>
+              stageIds.contains(candidate.stageId) &&
+              (roleId == null || candidate.roleId == roleId),
+        )
+        .toList();
+  }
+
+  List<Candidate> get activeCandidates => candidatesInStages(activeStages);
+
+  RecruitingRole? roleFor(String? id) =>
+      roles.where((role) => role.id == id).firstOrNull;
+
+  List<Candidate> get hiredPeople {
+    return candidatesInStages(
+      stages.where((stage) => stage.terminalOutcome == TerminalOutcome.hired),
+    )..sort(
+      (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
+    );
   }
 
   List<HiringStage> get orderedStages =>
@@ -293,7 +326,7 @@ class RecruitingData {
           .toList()
         ..sort((first, second) => first.order.compareTo(second.order));
 
-  bool requiresFeedback(String stageId) =>
+  bool supportsFeedback(String stageId) =>
       stageId == 'new' ||
       stages.any((stage) => stage.id == stageId && stage.isInterview);
 
@@ -308,15 +341,16 @@ class RecruitingData {
         ? active[current + 1]
         : null;
     final feedback = candidate.latestFeedbackFor(currentStage.id);
-    final canAdvance = currentStage.id == 'new'
-        ? feedback != null && feedback.notes.trim().isNotEmpty
-        : feedback?.decision == FeedbackDecision.positive &&
-              feedback!.feedbackSharedWithCandidate;
-    final canReject =
-        (currentStage.isOfferStage &&
-            candidate.offer?.status != OfferStatus.accepted) ||
-        (feedback?.decision == FeedbackDecision.negative &&
+    final canAdvance =
+        currentStage.id == 'new' ||
+        (feedback?.decision == FeedbackDecision.positive &&
             feedback!.feedbackSharedWithCandidate);
+    final canReject =
+        currentStage.id != 'new' &&
+        ((currentStage.isOfferStage &&
+                candidate.offer?.status != OfferStatus.accepted) ||
+            (feedback?.decision == FeedbackDecision.negative &&
+                feedback!.feedbackSharedWithCandidate));
     return orderedStages
         .where(
           (destination) =>
@@ -335,11 +369,13 @@ class RecruitingData {
     List<CandidateSource>? sources,
     List<HiringStage>? stages,
     List<FavoriteTalent>? favorites,
+    List<RecruitingRole>? roles,
   }) => RecruitingData(
     candidates: candidates ?? this.candidates,
     sources: sources ?? this.sources,
     stages: stages ?? this.stages,
     favorites: favorites ?? this.favorites,
+    roles: roles ?? this.roles,
   );
 
   factory RecruitingData.initial() => RecruitingData(

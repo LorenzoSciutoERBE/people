@@ -138,10 +138,11 @@ class CandidateManagementController extends AsyncNotifier<RecruitingData> {
   Future<void> saveConfiguration({
     required List<CandidateSource> sources,
     required List<HiringStage> stages,
+    List<RecruitingRole>? roles,
   }) => _mutate(
     () =>
         SaveConfiguration(_requireRepository())
-            .call(sources: sources, stages: stages),
+            .call(sources: sources, stages: stages, roles: roles),
   );
 
   Future<List<int>?> readResume(String candidateId) =>

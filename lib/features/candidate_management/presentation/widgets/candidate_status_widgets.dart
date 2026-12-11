@@ -122,7 +122,7 @@ class FeedbackBadge extends StatelessWidget {
         localization.candidateFeedbackNegative,
       ),
       _ => (
-        Icons.schedule,
+        Icons.hourglass_top_rounded,
         const Color(0xFFE37400),
         localization.candidateFeedbackRequired,
       ),

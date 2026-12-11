@@ -28,7 +28,7 @@ void main() {
     },
   );
 
-  test('reminders include overdue meetings and the next seven days only', () {
+  test('reminders only include incomplete meetings before today', () {
     final plan = EmploymentPlan(
       hiredAt: DateTime(2026),
       followUps: [
@@ -38,24 +38,24 @@ void main() {
         ),
         EmploymentFollowUp(
           monthsAfterHiring: 3,
-          scheduledAt: DateTime(2026, 4, 7, 15),
+          scheduledAt: DateTime(2026, 4, 1, 15),
         ),
         EmploymentFollowUp(
           monthsAfterHiring: 6,
-          scheduledAt: DateTime(2026, 4, 9, 15),
+          scheduledAt: DateTime(2026, 4, 7, 15),
         ),
         EmploymentFollowUp(
           monthsAfterHiring: 12,
-          scheduledAt: DateTime(2026, 4),
+          scheduledAt: DateTime(2026, 3, 31, 15),
           completed: true,
         ),
       ],
     );
     expect(
       plan
-          .remindersAt(DateTime(2026, 4))
+          .remindersAt(DateTime(2026, 4, 1, 16))
           .map((meeting) => meeting.monthsAfterHiring),
-      [1, 3],
+      [1],
     );
     expect(
       EmploymentPlan(hiredAt: DateTime(2026), followUps: const []).isValid,

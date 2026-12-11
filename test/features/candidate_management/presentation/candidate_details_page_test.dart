@@ -102,6 +102,20 @@ void main() {
           widget is TextField && widget.decoration?.labelText == 'First name',
     );
     expect(firstName, findsOneWidget);
+    final profileFields = find.byKey(const Key('candidate-profile-fields'));
+    expect(
+      tester.getRect(profileFields).right - tester.getRect(firstName).right,
+      greaterThanOrEqualTo(16),
+    );
+    final toggle = find.byKey(const Key('toggle-profile-details'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(firstName, findsOneWidget);
+    expect(find.byKey(const Key('candidate-role-selector')), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Email'), findsNothing);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Email'), findsOneWidget);
     await tester.enterText(firstName, 'Grace');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('view-step-new')));

@@ -59,11 +59,11 @@ class EmploymentPlan {
       followUps.every((meeting) => !meeting.scheduledAt.isBefore(hiredAt));
 
   List<EmploymentFollowUp> remindersAt(DateTime now) {
-    final cutoff = DateTime(now.year, now.month, now.day + 8);
+    final today = DateTime(now.year, now.month, now.day);
     return followUps
         .where(
           (meeting) =>
-              !meeting.completed && meeting.scheduledAt.isBefore(cutoff),
+              !meeting.completed && meeting.scheduledAt.isBefore(today),
         )
         .toList(growable: false);
   }

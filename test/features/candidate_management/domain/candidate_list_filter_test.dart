@@ -81,6 +81,8 @@ void main() {
         ],
       );
       expect(filter.apply([shared], stages), isEmpty);
+      final closed = candidates.last.copyWith(stageId: 'hired');
+      expect(filter.apply([closed], RecruitingData.initial().stages), isEmpty);
     },
   );
 }

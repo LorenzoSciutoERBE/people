@@ -10,7 +10,8 @@ import 'package:people/features/candidate_management/data/datasources/windows_re
 import 'package:people/features/candidate_management/domain/usecases/parse_resume_contact.dart';
 import 'package:people/l10n/app_localizations.dart';
 
-Uint8List _textPdf(List<List<String>> pages) {
+Uint8List _textPdf(List<List<String>> pages, {String? linkedInUrl}) {
+  final annotationId = 4 + pages.length * 2;
   final objects = <String>[
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Count ${pages.length} /Kids ['
@@ -25,10 +26,17 @@ Uint8List _textPdf(List<List<String>> pages) {
     objects.add(
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
       '/Resources << /Font << /F1 3 0 R >> >> '
-      '/Contents ${5 + index * 2} 0 R >>',
+      '/Contents ${5 + index * 2} 0 R '
+      '${index == 0 && linkedInUrl != null ? '/Annots [$annotationId 0 R] ' : ''}>>',
     );
     objects.add(
       '<< /Length ${ascii.encode(stream).length} >>\nstream\n$stream\nendstream',
+    );
+  }
+  if (linkedInUrl != null) {
+    objects.add(
+      '<< /Type /Annot /Subtype /Link /Rect [50 725 140 745] '
+      '/A << /S /URI /URI ($linkedInUrl) >> >>',
     );
   }
   final output = StringBuffer('%PDF-1.4\n');
@@ -116,6 +124,9 @@ Future<Uint8List> _resumeImage({String? content}) async {
           'ADA LOVELACE\n'
               'Software Engineer\n'
               'ada.lovelace@example.com\n'
+              'Phone: +39 338 885 2670\n'
+              'Location: Milan, Italy\n'
+              'linkedin.com/in/ada-lovelace\n'
               'Experience building reliable software systems.',
       style: const TextStyle(
         fontFamily: 'Arial',
@@ -152,7 +163,11 @@ void registerResumeOcrTests() {
     );
     final text = await extractor.extractText(
       _textPdf([
-        ['ADA LOVELACE', 'Software engineer building reliable systems.'],
+        [
+          'ADA LOVELACE',
+          'Software engineer building reliable systems.',
+          'LinkedIn',
+        ],
         [
           'EMPLOYMENT HISTORY',
           'Designed developer tools and distributed services.',
@@ -162,7 +177,7 @@ void registerResumeOcrTests() {
           'ada.lovelace@example.com',
           'Completed advanced mathematics studies.',
         ],
-      ]),
+      ], linkedInUrl: 'https://www.linkedin.com/in/ada-lovelace'),
       'digital-resume.pdf',
     );
     expect(text, contains('ADA LOVELACE'));
@@ -173,6 +188,7 @@ void registerResumeOcrTests() {
     expect(contact.firstName, 'Ada');
     expect(contact.lastName, 'Lovelace');
     expect(contact.email, 'ada.lovelace@example.com');
+    expect(contact.linkedinUrl, 'https://www.linkedin.com/in/ada-lovelace');
   });
 
   testWidgets('native Windows OCR preserves resume lines and contact details', (
@@ -191,6 +207,9 @@ void registerResumeOcrTests() {
     expect(contact.firstName, 'Ada');
     expect(contact.lastName, 'Lovelace');
     expect(contact.email, 'ada.lovelace@example.com');
+    expect(contact.phone, '+393388852670');
+    expect(contact.location, 'Milan, Italy');
+    expect(contact.linkedinUrl, 'https://linkedin.com/in/ada-lovelace');
   });
 
   testWidgets('reads a scanned PDF without appending its partial text layer', (

@@ -120,15 +120,12 @@ void main() {
       await _pumpMenu(tester, _Repository());
       await tester.tap(find.byTooltip('Candidate actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Interview & feedback'));
+      await tester.tap(find.text('CV review notes'));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.byKey(const Key('candidate-profile')), findsOneWidget);
-      expect(find.byKey(const Key('feedback-readonly-new')), findsNothing);
-      await tester.ensureVisible(find.byKey(const Key('view-step-new')));
-      await tester.tap(find.byKey(const Key('view-step-new')));
-      await tester.pumpAndSettle();
-      expect(find.text('Interview notes'), findsOneWidget);
+      expect(find.byKey(const Key('feedback-readonly-new')), findsOneWidget);
+      expect(find.text('CV review notes'), findsOneWidget);
       expect(
         find.widgetWithText(TextField, 'Relevant experience.'),
         findsOneWidget,

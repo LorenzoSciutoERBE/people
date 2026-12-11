@@ -179,7 +179,7 @@ class _SideNavigation extends ConsumerWidget {
     final localization = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final data = ref.watch(candidateManagementControllerProvider).asData?.value;
-    final candidateCount = data?.candidates.length ?? 0;
+    final candidateCount = data?.activeCandidates.length ?? 0;
     final favoriteCount = data?.favorites.length ?? 0;
     return Material(
       color: Colors.white,

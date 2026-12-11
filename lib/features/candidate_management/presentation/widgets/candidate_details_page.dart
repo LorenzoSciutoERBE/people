@@ -1,15 +1,19 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/domain/social_profile_link.dart';
 import '../../domain/entities/recruiting_data.dart';
+import '../../domain/failures/candidate_repository_exception.dart';
 import '../providers/candidate_management_providers.dart';
 import 'candidate_dialog_support.dart';
+import 'candidate_role_field.dart';
 import 'candidate_status_widgets.dart';
 import 'candidate_communication_toggle.dart';
 import 'pipeline_status.dart';
@@ -20,16 +24,27 @@ import 'employment_plan_dialog.dart';
 
 /// Candidate recap with permanent profile details and explicitly opened steps.
 class CandidateDetailsPage extends ConsumerStatefulWidget {
-  const CandidateDetailsPage({super.key, required this.candidateId});
+  const CandidateDetailsPage({
+    super.key,
+    required this.candidateId,
+    this.initialStepId,
+  });
 
   final String candidateId;
+  final String? initialStepId;
 
-  static Future<void> open(BuildContext context, String candidateId) =>
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => CandidateDetailsPage(candidateId: candidateId),
-      );
+  static Future<void> open(
+    BuildContext context,
+    String candidateId, {
+    String? initialStepId,
+  }) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => CandidateDetailsPage(
+      candidateId: candidateId,
+      initialStepId: initialStepId,
+    ),
+  );
 
   @override
   ConsumerState<CandidateDetailsPage> createState() =>
@@ -84,6 +99,8 @@ class _CandidateDetailsPageState extends ConsumerState<CandidateDetailsPage> {
                 candidate: candidate,
                 stage: stage,
                 onClose: _requestClose,
+                confirmOutcomeChange: () async =>
+                    await _panelKey.currentState?.confirmLeave() ?? true,
               ),
               const Divider(height: 1),
               Expanded(
@@ -94,6 +111,7 @@ class _CandidateDetailsPageState extends ConsumerState<CandidateDetailsPage> {
                         panelKey: _panelKey,
                         data: data,
                         candidate: candidate,
+                        initialStepId: widget.initialStepId,
                       ),
               ),
             ],
@@ -110,12 +128,53 @@ class _DialogHeader extends ConsumerWidget {
     required this.candidate,
     required this.stage,
     required this.onClose,
+    required this.confirmOutcomeChange,
   });
 
   final RecruitingData? data;
   final Candidate? candidate;
   final HiringStage? stage;
   final VoidCallback onClose;
+  final Future<bool> Function() confirmOutcomeChange;
+
+  Future<void> _recordOutcome(
+    BuildContext context,
+    WidgetRef ref,
+    Candidate candidate,
+    HiringStage destination,
+  ) async {
+    if (!await confirmOutcomeChange() || !context.mounted) return;
+    if (destination.terminalOutcome == TerminalOutcome.rejected) {
+      final localization = AppLocalizations.of(context);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(localization.candidateRejectAction),
+          content: Text(
+            localization.candidateRejectConfirm(candidate.fullName),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(localization.candidateCancel),
+            ),
+            FilledButton(
+              key: const Key('quick-reject-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(localization.candidateRejectAction),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+    }
+    await moveCandidateWithHiringPlan(
+      context,
+      ref,
+      candidate.id,
+      destination.id,
+    );
+  }
 
   Future<void> _deleteCandidate(
     BuildContext context,
@@ -205,6 +264,14 @@ class _DialogHeader extends ConsumerWidget {
     final source = data?.sources
         .where((item) => item.id == candidate?.sourceId)
         .firstOrNull;
+    final outcomes = data != null && candidate != null && stage != null
+        ? data
+              .availableDestinationsFor(candidate, stage)
+              .where(
+                (destination) =>
+                    destination.terminalOutcome != TerminalOutcome.active,
+              )
+        : const <HiringStage>[];
     return Material(
       color: Colors.white,
       child: Padding(
@@ -254,6 +321,7 @@ class _DialogHeader extends ConsumerWidget {
                 if (candidate != null) ...[
                   if (candidate.hasResume) ...[
                     OutlinedButton.icon(
+                      key: const Key('candidate-open-resume'),
                       onPressed: () => _openResume(context, ref, candidate),
                       icon: const Icon(Icons.description_outlined, size: 18),
                       label: Text(localization.candidateOpenResume),
@@ -298,12 +366,34 @@ class _DialogHeader extends ConsumerWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (stage != null) StageBadge(stage: stage),
-                  if (candidate != null) PipelineStatus(candidate: candidate),
+                  if (candidate != null)
+                    PipelineStatus(
+                      candidate: candidate,
+                      showInterviewDate: false,
+                    ),
                   if (source != null) SourceBadge(source: source),
                   if (average != null) AverageRatingBadge(rating: average),
                   if (candidate != null)
                     for (final skill in candidate.skills.take(5))
                       CandidateSkillChip(skill: skill),
+                  if (candidate != null)
+                    for (final outcome in outcomes)
+                      OutlinedButton.icon(
+                        key: ValueKey('quick-outcome-${outcome.id}'),
+                        onPressed: () =>
+                            _recordOutcome(context, ref, candidate, outcome),
+                        icon: Icon(
+                          outcome.terminalOutcome == TerminalOutcome.hired
+                              ? Icons.person_add_alt_1
+                              : Icons.person_remove_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          outcome.terminalOutcome == TerminalOutcome.hired
+                              ? localization.candidateHireAction
+                              : localization.candidateRejectAction,
+                        ),
+                      ),
                 ],
               ),
             ],
@@ -320,12 +410,14 @@ class _CandidateContent extends StatelessWidget {
     required this.panelKey,
     required this.data,
     required this.candidate,
+    required this.initialStepId,
   });
 
   final RecruitingData data;
   final GlobalKey<_InlineProfileState> profileKey;
   final GlobalKey<_RightPanelState> panelKey;
   final Candidate candidate;
+  final String? initialStepId;
 
   @override
   Widget build(BuildContext context) {
@@ -358,6 +450,7 @@ class _CandidateContent extends StatelessWidget {
                       data: data,
                       candidate: candidate,
                       stage: stage,
+                      initialStepId: initialStepId,
                     ),
                   ),
                 ],
@@ -383,6 +476,7 @@ class _CandidateContent extends StatelessWidget {
                   data: data,
                   candidate: candidate,
                   stage: stage,
+                  initialStepId: initialStepId,
                 ),
               ),
             ],
@@ -399,18 +493,20 @@ class _RightPanel extends StatefulWidget {
     required this.data,
     required this.candidate,
     required this.stage,
+    required this.initialStepId,
   });
 
   final RecruitingData data;
   final Candidate candidate;
   final HiringStage stage;
+  final String? initialStepId;
 
   @override
   State<_RightPanel> createState() => _RightPanelState();
 }
 
 class _RightPanelState extends State<_RightPanel> {
-  String? _selectedStageId;
+  late String? _selectedStageId = widget.initialStepId;
   final _stepKey = GlobalKey<_StepFeedbackState>();
   final _scrollController = ScrollController();
   final _sidebarScrollController = ScrollController();
@@ -510,13 +606,13 @@ class _RightPanelState extends State<_RightPanel> {
         data: widget.data,
         onClose: _closeStep,
       );
-      if (constraints.maxWidth < 850) {
+      final showTimeline = selected.id != 'screening';
+      if (!showTimeline || constraints.maxWidth < 850) {
         return _scrollContent(
           Column(
             children: [
               activity,
-              const SizedBox(height: 24),
-              timeline,
+              if (showTimeline) ...[const SizedBox(height: 24), timeline],
               const SizedBox(height: 20),
               _RatingsCard(candidate: widget.candidate),
             ],
@@ -576,6 +672,7 @@ class _PipelineOverviewCard extends StatelessWidget {
       return candidate.offer?.recordedAt ?? candidate.offer?.proposedStartDate;
     }
     final record = candidate.latestFeedbackFor(step.id);
+    if (step.isInterview && step.id == selectedStageId) return null;
     return record?.scheduledAt ?? record?.createdAt;
   }
 
@@ -594,6 +691,29 @@ class _PipelineOverviewCard extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+        if (stage.id == 'new' && selectedStageId == null) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('open-cv-review-notes'),
+                onPressed: () => onSelect(stage),
+                icon: const Icon(Icons.edit_note_outlined),
+                label: Text(localization.candidateCvNotesOptional),
+              ),
+              for (final destination in data.availableDestinationsFor(
+                candidate,
+                stage,
+              ))
+                _AdvanceStageButton(
+                  candidateId: candidate.id,
+                  destination: destination,
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 20),
         for (var index = 0; index < steps.length; index++)
           _PipelineStepLink(
@@ -1030,6 +1150,7 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
   final _experienceKey = GlobalKey();
   late List<String> _savedValues;
   bool _confirmingClose = false;
+  bool _showOtherDetails = true;
 
   bool get _dirty {
     final values = _form.snapshot;
@@ -1087,7 +1208,8 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
             const SizedBox(height: 16),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.only(top: 8),
+                key: const Key('candidate-profile-fields'),
+                padding: const EdgeInsetsDirectional.only(top: 8, end: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1101,49 +1223,85 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
                       localization.candidateLastName,
                       icon: Icons.person_outline,
                     ),
-                    _field(
-                      _form.email,
-                      localization.candidateEmail,
-                      icon: Icons.email_outlined,
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: CandidateRoleField(
+                        key: const Key('candidate-role-selector'),
+                        roles: widget.data.roles,
+                        assignedRoleId: widget.candidate.roleId,
+                        value: _form.roleId,
+                        onChanged: _saving
+                            ? null
+                            : (roleId) => setState(() => _form.roleId = roleId),
+                      ),
                     ),
-                    _field(
-                      _form.phone,
-                      localization.candidatePhone,
-                      icon: Icons.phone_outlined,
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Semantics(
+                        expanded: _showOtherDetails,
+                        child: TextButton.icon(
+                          key: const Key('toggle-profile-details'),
+                          onPressed: () => setState(
+                            () => _showOtherDetails = !_showOtherDetails,
+                          ),
+                          icon: Icon(
+                            _showOtherDetails
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                          ),
+                          label: Text(localization.candidateOtherDetails),
+                        ),
+                      ),
                     ),
-                    _field(
-                      _form.location,
-                      localization.candidateLocation,
-                      icon: Icons.location_on_outlined,
-                    ),
-                    _field(
-                      _form.headline,
-                      localization.candidateHeadline,
-                      icon: Icons.work_outline,
-                    ),
-                    _field(
-                      _form.skills,
-                      localization.candidateSkills,
-                      maxLines: 2,
-                      icon: Icons.code,
-                    ),
-                    _field(
-                      _form.experience,
-                      localization.candidateExperience,
-                      keyboardType: TextInputType.number,
-                      icon: Icons.work_history_outlined,
-                    ),
-                    _sourceField(sources, localization),
-                    _field(
-                      _form.github,
-                      localization.candidateGithubUrl,
-                      icon: Icons.terminal,
-                    ),
-                    _field(
-                      _form.linkedin,
-                      localization.candidateLinkedinUrl,
-                      icon: Icons.business_center_outlined,
-                    ),
+                    if (_showOtherDetails) ...[
+                      _field(
+                        _form.email,
+                        localization.candidateEmail,
+                        icon: Icons.email_outlined,
+                      ),
+                      _field(
+                        _form.phone,
+                        localization.candidatePhone,
+                        icon: Icons.phone_outlined,
+                      ),
+                      _field(
+                        _form.location,
+                        localization.candidateLocation,
+                        icon: Icons.location_on_outlined,
+                      ),
+                      _field(
+                        _form.headline,
+                        localization.candidateHeadline,
+                        icon: Icons.work_outline,
+                      ),
+                      _field(
+                        _form.skills,
+                        localization.candidateSkills,
+                        maxLines: 2,
+                        icon: Icons.code,
+                      ),
+                      _field(
+                        _form.experience,
+                        localization.candidateExperience,
+                        keyboardType: TextInputType.number,
+                        icon: Icons.work_history_outlined,
+                      ),
+                      _sourceField(sources, localization),
+                      _profileLinkField(
+                        _form.github,
+                        localization.candidateGithubUrl,
+                        icon: Icons.terminal,
+                        actionKey: const Key('open-candidate-github'),
+                        actionLabel: localization.candidateOpenGithub,
+                      ),
+                      _profileLinkField(
+                        _form.linkedin,
+                        localization.candidateLinkedinUrl,
+                        icon: Icons.business_center_outlined,
+                        actionKey: const Key('open-candidate-linkedin'),
+                        actionLabel: localization.candidateOpenLinkedin,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1179,30 +1337,6 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
           icon: const Icon(Icons.handshake_outlined),
           label: Text(localization.candidateOffer),
         ),
-      if (widget.candidate.hasResume)
-        OutlinedButton.icon(
-          onPressed: () => _openResume(context),
-          icon: const Icon(Icons.description_outlined),
-          label: Text(localization.candidateOpenResume),
-        ),
-      if (widget.candidate.githubUrl.isNotEmpty)
-        OutlinedButton.icon(
-          onPressed: () => launchUrl(
-            Uri.parse(widget.candidate.githubUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-          icon: const Icon(Icons.open_in_new),
-          label: Text(localization.candidateOpenProfile),
-        ),
-      if (widget.candidate.linkedinUrl.isNotEmpty)
-        OutlinedButton.icon(
-          onPressed: () => launchUrl(
-            Uri.parse(widget.candidate.linkedinUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-          icon: const Icon(Icons.open_in_new),
-          label: Text(localization.candidateLinkedinUrl),
-        ),
     ],
   );
 
@@ -1234,12 +1368,53 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
     ),
   );
 
+  Widget _profileLinkField(
+    TextEditingController controller,
+    String label, {
+    required IconData icon,
+    required Key actionKey,
+    required String actionLabel,
+  }) => _field(
+    controller,
+    label,
+    icon: icon,
+    keyboardType: TextInputType.url,
+    suffixIcon: IconButton(
+      key: actionKey,
+      tooltip: actionLabel,
+      onPressed: controller.text.trim().isEmpty
+          ? null
+          : () => _openProfileLink(controller.text),
+      icon: const Icon(Icons.open_in_new),
+    ),
+  );
+
+  Future<void> _openProfileLink(String value) async {
+    final link = SocialProfileLink.tryParse(value, allowMissingScheme: true);
+    if (link != null) {
+      try {
+        if (await launchUrl(link.url, mode: LaunchMode.externalApplication)) {
+          return;
+        }
+      } on PlatformException {
+        // The system browser could not be opened.
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).candidateProfileLinkError),
+      ),
+    );
+  }
+
   Widget _field(
     TextEditingController controller,
     String label, {
     int maxLines = 1,
     TextInputType? keyboardType,
     IconData? icon,
+    Widget? suffixIcon,
   }) => Padding(
     key: controller == _form.firstName
         ? _firstNameKey
@@ -1263,6 +1438,7 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: icon == null ? null : Icon(icon, size: 20),
+        suffixIcon: suffixIcon,
         errorText: controller == _form.firstName
             ? _form.firstNameError
             : controller == _form.experience
@@ -1275,7 +1451,10 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
   Future<void> _save() async {
     final localization = AppLocalizations.of(context);
     var isValid = false;
-    setState(() => isValid = _form.validate(localization));
+    setState(() {
+      isValid = _form.validate(localization);
+      if (_form.experienceError != null) _showOtherDetails = true;
+    });
     if (!isValid) {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
@@ -1301,51 +1480,12 @@ class _InlineProfileState extends ConsumerState<_InlineProfile> {
           SnackBar(content: Text(localization.candidateProfileSaved)),
         );
       }
+    } on CandidateRepositoryException catch (error) {
+      if (mounted) showCandidateActionError(context, error);
     } on Exception {
       if (mounted) showCandidateActionError(context);
     } finally {
       if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _openResume(BuildContext context) async {
-    final localization = AppLocalizations.of(context);
-    try {
-      final bytes = await ref
-          .read(candidateManagementControllerProvider.notifier)
-          .readResume(widget.candidate.id);
-      if (bytes == null || !context.mounted) return;
-      final resume = Uint8List.fromList(bytes);
-      final isPdf =
-          widget.candidate.cvFileName?.toLowerCase().endsWith('.pdf') ?? false;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Row(
-            children: [
-              Expanded(child: Text(localization.candidateResume)),
-              IconButton(
-                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          content: SizedBox(
-            width: 900,
-            height: 700,
-            child: isPdf
-                ? PdfViewer.data(
-                    resume,
-                    sourceName:
-                        widget.candidate.cvFileName ?? widget.candidate.id,
-                  )
-                : Image.memory(resume, fit: BoxFit.contain),
-          ),
-        ),
-      );
-    } on Exception {
-      if (context.mounted) showCandidateActionError(context);
     }
   }
 }
@@ -1401,9 +1541,11 @@ class _StepFeedbackState extends ConsumerState<_StepFeedback> {
     final localization = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final record = _record;
+    final isCvReview = widget.stage.id == 'new';
+    final isInterview = widget.stage.isInterview;
     final isCurrent = widget.stage.id == widget.candidate.stageId;
     final canEdit =
-        widget.data.requiresFeedback(widget.stage.id) &&
+        widget.data.supportsFeedback(widget.stage.id) &&
         (isCurrent || record != null);
     final destinations = isCurrent
         ? widget.data.availableDestinationsFor(widget.candidate, widget.stage)
@@ -1431,6 +1573,24 @@ class _StepFeedbackState extends ConsumerState<_StepFeedback> {
             ],
           ),
           const SizedBox(height: 16),
+          if (isInterview && !(_editing && canEdit) && record != null) ...[
+            Text(
+              _interviewDateLabel(context, record),
+              key: const Key('selected-interview-date'),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (isCvReview && destinations.isNotEmpty) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _AdvanceStageButton(
+                candidateId: widget.candidate.id,
+                destination: destinations.single,
+                confirmLeave: confirmLeave,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (_saved) ...[
             Semantics(
               liveRegion: true,
@@ -1443,27 +1603,26 @@ class _StepFeedbackState extends ConsumerState<_StepFeedback> {
             const SizedBox(height: 12),
           ],
           if (_editing && canEdit)
-            SizedBox(
-              height: widget.stage.isInterview ? 600 : 450,
-              child: InterviewFeedbackForm(
-                key: _formKey,
-                candidate: widget.candidate,
-                stage: widget.stage,
-                existing: record,
-                inline: true,
-                onSaved: () => setState(() {
-                  _editing = false;
-                  _saved = true;
-                }),
-                onCancel: () => setState(() => _editing = false),
-              ),
+            InterviewFeedbackForm(
+              key: _formKey,
+              candidate: widget.candidate,
+              stage: widget.stage,
+              existing: record,
+              inline: true,
+              onSaved: () => setState(() {
+                _editing = false;
+                _saved = true;
+              }),
+              onCancel: () => setState(() => _editing = false),
             )
           else ...[
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    localization.candidateFeedbackNotes,
+                    isCvReview
+                        ? localization.candidateCvNotes
+                        : localization.candidateFeedbackNotes,
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
@@ -1487,21 +1646,20 @@ class _StepFeedbackState extends ConsumerState<_StepFeedback> {
               minLines: 6,
               maxLines: 12,
               decoration: InputDecoration(
-                hintText: localization.candidateFeedbackNone,
+                hintText: isCvReview
+                    ? localization.candidateCvNotesEmpty
+                    : localization.candidateFeedbackNone,
               ),
             ),
             if (record != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                MaterialLocalizations.of(context)
-                    .formatMediumDate(record.createdAt.toLocal()),
-              ),
-              if (record.scheduledAt case final appointment?)
+              if (!isInterview) ...[
+                const SizedBox(height: 12),
                 Text(
-                  '${MaterialLocalizations.of(context).formatMediumDate(appointment.toLocal())} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(appointment.toLocal()))}',
+                  MaterialLocalizations.of(context)
+                      .formatMediumDate(record.createdAt.toLocal()),
                 ),
-              if (record.interviewer.isNotEmpty) Text(record.interviewer),
-              if (widget.stage.isInterview) ...[
+              ],
+              if (isInterview) ...[
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 12,
@@ -1519,11 +1677,14 @@ class _StepFeedbackState extends ConsumerState<_StepFeedback> {
               ],
             ],
           ],
-          if (isCurrent && !_editing) ...[
+          if (isCurrent && !isCvReview && !_editing) ...[
             const SizedBox(height: 16),
-            PipelineStatus(candidate: widget.candidate),
+            PipelineStatus(
+              candidate: widget.candidate,
+              showInterviewDate: false,
+            ),
           ],
-          if (isCurrent && !(_editing && canEdit)) ...[
+          if (isCurrent && !isCvReview && !(_editing && canEdit)) ...[
             const SizedBox(height: 20),
             Wrap(
               spacing: 12,
@@ -1539,30 +1700,68 @@ class _StepFeedbackState extends ConsumerState<_StepFeedback> {
                     label: Text(localization.candidateOffer),
                   ),
                 for (final destination in destinations)
-                  FilledButton.icon(
-                    key: ValueKey('selection-advance-${destination.id}'),
-                    onPressed: () => moveCandidateWithHiringPlan(
-                      context,
-                      ref,
-                      widget.candidate.id,
-                      destination.id,
-                    ),
-                    icon: Icon(
-                      destination.terminalOutcome == TerminalOutcome.rejected
-                          ? Icons.close
-                          : Icons.arrow_forward,
-                      size: 18,
-                    ),
-                    label: Text(
-                      localization.candidateAdvanceStage(
-                        localizedStageName(localization, destination),
-                      ),
-                    ),
+                  _AdvanceStageButton(
+                    candidateId: widget.candidate.id,
+                    destination: destination,
                   ),
               ],
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  String _interviewDateLabel(BuildContext context, InterviewRecord record) {
+    final localization = AppLocalizations.of(context);
+    final material = MaterialLocalizations.of(context);
+    final appointment = record.scheduledAt?.toLocal();
+    final date = material.formatMediumDate(
+      appointment ?? record.createdAt.toLocal(),
+    );
+    final label = '${localization.candidateFeedbackDate} · $date';
+    return appointment == null
+        ? label
+        : '$label · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(appointment))}';
+  }
+}
+
+class _AdvanceStageButton extends ConsumerWidget {
+  const _AdvanceStageButton({
+    required this.candidateId,
+    required this.destination,
+    this.confirmLeave,
+  });
+
+  final String candidateId;
+  final HiringStage destination;
+  final Future<bool> Function()? confirmLeave;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final localization = AppLocalizations.of(context);
+    return FilledButton.icon(
+      key: ValueKey('selection-advance-${destination.id}'),
+      onPressed: () async {
+        final canLeave = await confirmLeave?.call() ?? true;
+        if (!canLeave || !context.mounted) return;
+        await moveCandidateWithHiringPlan(
+          context,
+          ref,
+          candidateId,
+          destination.id,
+        );
+      },
+      icon: Icon(
+        destination.terminalOutcome == TerminalOutcome.rejected
+            ? Icons.close
+            : Icons.arrow_forward,
+        size: 18,
+      ),
+      label: Text(
+        localization.candidateAdvanceStage(
+          localizedStageName(localization, destination),
+        ),
       ),
     );
   }

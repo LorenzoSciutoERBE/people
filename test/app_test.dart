@@ -20,6 +20,93 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'shares completed process filters and keeps the badge active-only',
+    (tester) async {
+      tester.view.physicalSize = const Size(2600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({'app_locale': 'en'});
+      final preferences = await SharedPreferences.getInstance();
+      final initial = RecruitingData.initial();
+      final data = initial.copyWith(
+        candidates: [
+          for (final (id, name, stage) in [
+            ('active', 'Active', 'new'),
+            ('hired', 'Hired', 'hired'),
+            ('rejected', 'Rejected', 'rejected'),
+          ])
+            Candidate(
+              id: id,
+              firstName: name,
+              lastName: 'Candidate',
+              stageId: stage,
+              sourceId: initial.sources.first.id,
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+            ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(preferences),
+            authNotifierProvider.overrideWith(_TestAuthNotifier.new),
+            candidateRepositoryProvider.overrideWith(
+              (ref) async => _TestCandidateRepository(data: data),
+            ),
+          ],
+          child: const PeopleApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final active = find.text('Active Candidate');
+      final hired = find.text('Hired Candidate');
+      final rejected = find.text('Rejected Candidate');
+      final showHired = find.byKey(const Key('show-hired-candidates'));
+      final showRejected = find.byKey(const Key('show-rejected-candidates'));
+      void expectActiveBadge(IconData icon) {
+        final badge = tester.widget<Badge>(
+          find.ancestor(of: find.byIcon(icon), matching: find.byType(Badge)),
+        );
+        expect((badge.label! as Text).data, '1');
+      }
+
+      expect(active, findsOneWidget);
+      expect(hired, findsNothing);
+      expect(rejected, findsNothing);
+      expectActiveBadge(Icons.people_outline);
+
+      await tester.tap(showHired);
+      await tester.pumpAndSettle();
+      expect(hired, findsOneWidget);
+      expect(rejected, findsNothing);
+      expectActiveBadge(Icons.people_outline);
+
+      await tester.tap(find.text('Candidates'));
+      await tester.pumpAndSettle();
+      expect(hired, findsOneWidget);
+      expect(rejected, findsNothing);
+
+      await tester.tap(showHired);
+      await tester.tap(showRejected);
+      await tester.pumpAndSettle();
+      expect(hired, findsNothing);
+      expect(rejected, findsOneWidget);
+      expectActiveBadge(Icons.people);
+
+      await tester.tap(find.text('Rejected (1)'));
+      await tester.pumpAndSettle();
+      expect(active, findsNothing);
+      await tester.tap(showRejected);
+      await tester.pumpAndSettle();
+      expect(active, findsOneWidget);
+      expect(rejected, findsNothing);
+    },
+  );
+
   testWidgets('switches the UI language from the header menu', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
@@ -377,14 +464,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Review CV and add initial notes'), findsOneWidget);
+    expect(find.text('Review CV'), findsOneWidget);
     await tester.tap(find.byKey(const Key('toggle-evaluations-visibility')));
     await tester.pumpAndSettle();
-    expect(find.text('Review CV and add initial notes'), findsOneWidget);
+    expect(find.text('Review CV'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('toggle-evaluations-visibility')));
     await tester.pumpAndSettle();
-    expect(find.text('Review CV and add initial notes'), findsOneWidget);
+    expect(find.text('Review CV'), findsOneWidget);
 
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -412,33 +499,36 @@ class _FailedAuthNotifier extends AuthNotifier {
 }
 
 class _TestCandidateRepository implements CandidateRepository {
-  _TestCandidateRepository({this.withCandidate = false});
+  _TestCandidateRepository({this.withCandidate = false, this.data});
 
   final bool withCandidate;
+  final RecruitingData? data;
 
   @override
-  Future<RecruitingData> load() async => withCandidate
-      ? RecruitingData.initial().copyWith(
-          candidates: [
-            Candidate(
-              id: 'c-1',
-              firstName: 'Ada',
-              lastName: 'Lovelace',
-              email: 'ada@example.com',
-              phone: '',
-              location: 'London',
-              headline: 'Engineer',
-              skills: const ['Dart'],
-              stageId: 'new',
-              sourceId: 'github',
-              githubUrl: '',
-              linkedinUrl: '',
-              createdAt: DateTime.utc(2026),
-              updatedAt: DateTime.utc(2026),
-            ),
-          ],
-        )
-      : RecruitingData.initial();
+  Future<RecruitingData> load() async =>
+      data ??
+      (withCandidate
+          ? RecruitingData.initial().copyWith(
+              candidates: [
+                Candidate(
+                  id: 'c-1',
+                  firstName: 'Ada',
+                  lastName: 'Lovelace',
+                  email: 'ada@example.com',
+                  phone: '',
+                  location: 'London',
+                  headline: 'Engineer',
+                  skills: const ['Dart'],
+                  stageId: 'new',
+                  sourceId: 'github',
+                  githubUrl: '',
+                  linkedinUrl: '',
+                  createdAt: DateTime.utc(2026),
+                  updatedAt: DateTime.utc(2026),
+                ),
+              ],
+            )
+          : RecruitingData.initial());
 
   @override
   Future<Candidate> saveCandidate(
@@ -493,6 +583,7 @@ class _TestCandidateRepository implements CandidateRepository {
   Future<void> saveConfiguration({
     required List<CandidateSource> sources,
     required List<HiringStage> stages,
+    List<RecruitingRole>? roles,
   }) async {}
 
   @override

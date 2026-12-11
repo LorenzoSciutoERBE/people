@@ -3,7 +3,7 @@
   "candidateAcceptedOfferRequired": "Save an offer with status Accepted before hiring this candidate. A positive decision alone is not enough.",
   "candidateOfferStageRequired": "Move this candidate to the offer stage before confirming hiring.",
   "candidateOfferMissing": "No offer saved",
-  "employmentRemindersCount": "{count} follow-up meetings need your attention",
+  "employmentRemindersCount": "{count, plural, one{1 overdue follow-up meeting} other{{count} overdue follow-up meetings}}",
   "@employmentRemindersCount": {
     "placeholders": {
       "count": {
@@ -38,7 +38,7 @@
   "employmentMeetingCompleted": "Completed",
   "employmentUpcoming": "Upcoming and overdue follow-ups",
   "employmentOverdue": "Overdue",
-  "employmentRemindersInfo": "In-app reminders show meetings due within 7 days and overdue meetings. Calendar exports include reminders 1 day and 15 minutes before each meeting.",
+  "employmentRemindersInfo": "In-app reminders show overdue meetings that are still marked as incomplete. Calendar exports include reminders 1 day and 15 minutes before each meeting.",
   "hiredPeopleTitle": "Hired people",
   "hiredPeopleSubtitle": "Keep recruiting history and ongoing reviews together.",
   "hiredPeopleEmpty": "No hired people yet. People appear here after reaching a hired stage.",
@@ -147,6 +147,8 @@
   "scoutingLoadMore": "Load more",
   "scoutingRetry": "Retry",
   "candidateBoardTitle": "Hiring pipeline",
+  "candidatesShowHired": "Show hired",
+  "candidatesShowRejected": "Show rejected",
   "candidateAdd": "Add candidate",
   "candidateEdit": "Edit candidate",
   "candidateDelete": "Delete candidate",
@@ -175,7 +177,7 @@
   "candidateOcrRunning": "Reading CV offline...",
   "candidateOcrApplied": "CV text extracted. Review the suggested details before saving.",
   "candidateOcrTextPreview": "Review extracted text",
-  "candidateOcrNoContacts": "Text was extracted, but no name or email was identified. Review the extracted text and enter the contact details manually.",
+  "candidateOcrNoContacts": "Text was extracted, but no contact details were identified. Review the extracted text and enter the details manually.",
   "candidateOcrNoText": "No text could be extracted. Check the Windows OCR language settings.",
   "candidateOcrError": "Offline CV reading failed. Check that a Windows OCR language is installed.",
   "candidateResumeUnsupported": "Choose a PDF, PNG, or JPEG file up to 15 MB.",
@@ -219,6 +221,30 @@
   "candidateOfferDeclined": "Declined",
   "candidateOfferSave": "Save offer",
   "candidateSourcesTitle": "Candidate sources",
+  "candidateRolesTitle": "Recruiting roles",
+  "candidateRolesEmpty": "Add the roles you are recruiting for.",
+  "candidateRoleAdd": "Add role",
+  "candidateRoleName": "Role name",
+  "candidateRoleOpen": "Open",
+  "candidateRoleClosed": "Closed",
+  "candidateRoleLabel": "Recruiting role",
+  "candidateRoleUnassigned": "No role assigned",
+  "candidateRoleFilterLabel": "Filter by role",
+  "candidateRoleAll": "All roles",
+  "candidateRoleClosedLabel": "{role} (closed)",
+  "@candidateRoleClosedLabel": {
+    "placeholders": { "role": { "type": "String" } }
+  },
+  "candidateRolesInvalid": "Enter a different name for each role.",
+  "candidateRoleInUse": "Close roles with assigned candidates to keep their history.",
+  "candidateRoleUnavailable": "Select an open role or clear the role assignment.",
+  "candidateOtherDetails": "Other personal details",
+  "candidateHireAction": "Hire",
+  "candidateRejectAction": "Reject",
+  "candidateRejectConfirm": "Mark {candidate} as rejected and close this selection process?",
+  "@candidateRejectConfirm": {
+    "placeholders": { "candidate": { "type": "String" } }
+  },
   "candidateStagesTitle": "Hiring stages",
   "candidateSourceAdd": "Add source",
   "candidateAddFromScouting": "Add to hiring board",
@@ -285,7 +311,9 @@
   "candidateDefaultGithub": "GitHub",
   "candidateDefaultOther": "Other",
   "candidateOpenResume": "Open CV",
-  "candidateOpenProfile": "Open profile",
+  "candidateOpenGithub": "Open GitHub profile in browser",
+  "candidateOpenLinkedin": "Open LinkedIn profile in browser",
+  "candidateProfileLinkError": "Check the profile URL and try again.",
   "candidateActionFailed": "Unable to save this recruiting change. Please review the data and try again.",
   "recruitingHideEvaluations": "Hide evaluations",
   "recruitingShowEvaluations": "Show evaluations",
@@ -306,20 +334,17 @@
       }
     }
   },
-  "pipelineInterviewer": "Feedback author (optional)",
-  "pipelineSchedule": "Add interview date (optional)",
-  "pipelineOptionalDetails": "Optional interview details",
+  "candidateInterviewTimeOptional": "Add interview time (optional)",
   "pipelineViewStep": "Open {stage}",
   "@pipelineViewStep": {
     "placeholders": {
       "stage": { "type": "String" }
     }
   },
-  "pipelineCvRequired": "Save your CV review notes before scheduling the introductory interview. No decision is needed at this stage.",
   "pipelineCommunicationRequired": "Communicate the feedback to the candidate and mark it as shared before continuing.",
   "pipelineFeedbackPending": "Candidate feedback pending",
   "pipelineFeedbackShared": "Candidate feedback shared",
-  "pipelineReviewCv": "Review CV and add initial notes",
+  "pipelineReviewCv": "Review CV",
   "pipelineAwaitingFeedback": "Add feedback",
   "pipelineReady": "Ready for the next step",
   "pipelineEditFeedback": "Edit interview & feedback",
@@ -329,7 +354,10 @@
   "pipelineStartDate": "Start: {date}",
   "@pipelineStartDate": { "placeholders": { "date": { "type": "String" } } },
   "pipelineCompletedSteps": "Previous steps",
-  "pipelineCvDescription": "Read the CV and capture your first impressions. Then arrange the introductory interview; no approval decision is needed here.",
+  "candidateCvNotes": "CV review notes",
+  "candidateCvNotesOptional": "CV review notes (optional)",
+  "candidateCvNotesEmpty": "No CV review notes yet.",
+  "candidateCvNotesSave": "Save CV notes",
   "pipelineInterviewDescription": "Save your notes and outcome. You can add the interview date and feedback author if useful.",
   "pipelineOfferDescription": "Prepare and send the proposal, then record the candidate’s response. An accepted offer completes the selection process."
 }

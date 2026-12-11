@@ -125,80 +125,96 @@ void main() {
     });
   }
 
-  testWidgets('defaults feedback date automatically and allows editing it', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1600, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final repository = _RecordingRepository();
-    final data = RecruitingData.initial();
-    final candidate = Candidate(
-      id: 'c1',
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      stageId: data.stages.first.id,
-      sourceId: data.sources.first.id,
-      createdAt: DateTime(2026),
-      updatedAt: DateTime(2026),
-    );
-    final existing = InterviewRecord(
-      id: 'i1',
-      stageId: data.stages.first.id,
-      createdAt: DateTime.utc(2026, 3, 15, 12),
-      decision: FeedbackDecision.positive,
-      notes: 'Great interview.',
-    );
+  for (final hasAppointment in [false, true]) {
+    testWidgets(
+      'edits the top date with a saved appointment: $hasAppointment',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final repository = _RecordingRepository();
+        final data = RecruitingData.initial();
+        final stage = data.stages.firstWhere(
+          (stage) => stage.id == (hasAppointment ? 'screening' : 'new'),
+        );
+        final candidate = Candidate(
+          id: 'c1',
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+          stageId: stage.id,
+          sourceId: data.sources.first.id,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+        final existing = InterviewRecord(
+          id: 'i1',
+          stageId: stage.id,
+          createdAt: DateTime.utc(2026, 3, 15, 12),
+          decision: FeedbackDecision.positive,
+          notes: 'Great interview.',
+          scheduledAt: hasAppointment ? DateTime(2026, 3, 15, 14, 30) : null,
+        );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          candidateRepositoryProvider.overrideWith((ref) async => repository),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Consumer(
-            builder: (context, ref, _) {
-              ref.watch(candidateManagementControllerProvider);
-              return Scaffold(
-                body: SizedBox(
-                  width: 1500,
-                  height: 900,
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: InterviewFeedbackForm(
-                      candidate: candidate,
-                      stage: data.stages.first,
-                      existing: existing,
-                      onSaved: () {},
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              candidateRepositoryProvider.overrideWith(
+                (ref) async => repository,
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Consumer(
+                builder: (context, ref, _) {
+                  ref.watch(candidateManagementControllerProvider);
+                  return Scaffold(
+                    body: SizedBox(
+                      width: 1500,
+                      height: 900,
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: InterviewFeedbackForm(
+                          candidate: candidate,
+                          stage: stage,
+                          existing: existing,
+                          onSaved: () {},
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('feedback-date')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('feedback-date')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('10'));
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('feedback-save')));
+        await tester.pumpAndSettle();
+
+        expect(repository.savedRecordedAt?.year, 2026);
+        expect(repository.savedRecordedAt?.month, 3);
+        expect(repository.savedRecordedAt?.day, hasAppointment ? 15 : 10);
+        expect(
+          repository.savedScheduledAt,
+          hasAppointment ? DateTime(2026, 3, 10, 14, 30) : null,
+        );
+        expect(
+          repository.savedDecision,
+          hasAppointment ? FeedbackDecision.positive : FeedbackDecision.pending,
+        );
+      },
     );
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('feedback-date')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('feedback-date')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('10'));
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('feedback-save')));
-    await tester.pumpAndSettle();
-
-    expect(repository.savedRecordedAt?.year, 2026);
-    expect(repository.savedRecordedAt?.month, 3);
-    expect(repository.savedRecordedAt?.day, 10);
-    expect(repository.savedDecision, FeedbackDecision.pending);
-  });
+  }
 
   testWidgets('allows marking positive and negative feedback as communicated', (
     tester,
@@ -257,7 +273,19 @@ void main() {
       findsNothing,
     );
     expect(find.byKey(const Key('interview-interviewer')), findsNothing);
-    expect(find.byKey(const Key('interview-schedule')), findsNothing);
+    final interviewTime = find.byKey(const Key('interview-time'));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('feedback-decision-pending')),
+        matching: find.byIcon(Icons.hourglass_top_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(interviewTime, findsOneWidget);
+    expect(
+      tester.getTopLeft(interviewTime).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('feedback-notes'))).dy),
+    );
 
     await tester.tap(find.text('Negative'));
     await tester.pumpAndSettle();
@@ -282,20 +310,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.savedDecision, FeedbackDecision.positive);
     expect(repository.savedSharedWithCandidate, isTrue);
-    expect(repository.savedInterviewer, isEmpty);
+    expect(repository.savedInterviewer, isNull);
     expect(repository.savedScheduledAt, isNull);
 
-    final optionalDetails = find.byKey(const Key('feedback-optional-details'));
-    await tester.ensureVisible(optionalDetails);
-    await tester.tap(optionalDetails);
+    await tester.ensureVisible(interviewTime);
+    await tester.tap(interviewTime);
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('interview-interviewer')),
-      'Feedback author',
-    );
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('feedback-save')));
     await tester.pumpAndSettle();
-    expect(repository.savedInterviewer, 'Feedback author');
-    expect(repository.savedScheduledAt, isNull);
+    expect(repository.savedScheduledAt, isNotNull);
   });
 }

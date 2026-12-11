@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -116,7 +119,7 @@ abstract class AppLocalizations {
   /// No description provided for @employmentRemindersCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} follow-up meetings need your attention'**
+  /// **'{count, plural, one{1 overdue follow-up meeting} other{{count} overdue follow-up meetings}}'**
   String employmentRemindersCount(int count);
 
   /// No description provided for @employmentPlanTitle.
@@ -242,7 +245,7 @@ abstract class AppLocalizations {
   /// No description provided for @employmentRemindersInfo.
   ///
   /// In en, this message translates to:
-  /// **'In-app reminders show meetings due within 7 days and overdue meetings. Calendar exports include reminders 1 day and 15 minutes before each meeting.'**
+  /// **'In-app reminders show overdue meetings that are still marked as incomplete. Calendar exports include reminders 1 day and 15 minutes before each meeting.'**
   String get employmentRemindersInfo;
 
   /// No description provided for @hiredPeopleTitle.
@@ -755,6 +758,18 @@ abstract class AppLocalizations {
   /// **'Hiring pipeline'**
   String get candidateBoardTitle;
 
+  /// No description provided for @candidatesShowHired.
+  ///
+  /// In en, this message translates to:
+  /// **'Show hired'**
+  String get candidatesShowHired;
+
+  /// No description provided for @candidatesShowRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Show rejected'**
+  String get candidatesShowRejected;
+
   /// No description provided for @candidateAdd.
   ///
   /// In en, this message translates to:
@@ -926,7 +941,7 @@ abstract class AppLocalizations {
   /// No description provided for @candidateOcrNoContacts.
   ///
   /// In en, this message translates to:
-  /// **'Text was extracted, but no name or email was identified. Review the extracted text and enter the contact details manually.'**
+  /// **'Text was extracted, but no contact details were identified. Review the extracted text and enter the details manually.'**
   String get candidateOcrNoContacts;
 
   /// No description provided for @candidateOcrNoText.
@@ -1174,6 +1189,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Candidate sources'**
   String get candidateSourcesTitle;
+
+  /// No description provided for @candidateRolesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recruiting roles'**
+  String get candidateRolesTitle;
+
+  /// No description provided for @candidateRolesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the roles you are recruiting for.'**
+  String get candidateRolesEmpty;
+
+  /// No description provided for @candidateRoleAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add role'**
+  String get candidateRoleAdd;
+
+  /// No description provided for @candidateRoleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Role name'**
+  String get candidateRoleName;
+
+  /// No description provided for @candidateRoleOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get candidateRoleOpen;
+
+  /// No description provided for @candidateRoleClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get candidateRoleClosed;
+
+  /// No description provided for @candidateRoleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recruiting role'**
+  String get candidateRoleLabel;
+
+  /// No description provided for @candidateRoleUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'No role assigned'**
+  String get candidateRoleUnassigned;
+
+  /// No description provided for @candidateRoleFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by role'**
+  String get candidateRoleFilterLabel;
+
+  /// No description provided for @candidateRoleAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All roles'**
+  String get candidateRoleAll;
+
+  /// No description provided for @candidateRoleClosedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{role} (closed)'**
+  String candidateRoleClosedLabel(String role);
+
+  /// No description provided for @candidateRolesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a different name for each role.'**
+  String get candidateRolesInvalid;
+
+  /// No description provided for @candidateRoleInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Close roles with assigned candidates to keep their history.'**
+  String get candidateRoleInUse;
+
+  /// No description provided for @candidateRoleUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an open role or clear the role assignment.'**
+  String get candidateRoleUnavailable;
+
+  /// No description provided for @candidateOtherDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Other personal details'**
+  String get candidateOtherDetails;
+
+  /// No description provided for @candidateHireAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Hire'**
+  String get candidateHireAction;
+
+  /// No description provided for @candidateRejectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get candidateRejectAction;
+
+  /// No description provided for @candidateRejectConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark {candidate} as rejected and close this selection process?'**
+  String candidateRejectConfirm(String candidate);
 
   /// No description provided for @candidateStagesTitle.
   ///
@@ -1469,11 +1592,23 @@ abstract class AppLocalizations {
   /// **'Open CV'**
   String get candidateOpenResume;
 
-  /// No description provided for @candidateOpenProfile.
+  /// No description provided for @candidateOpenGithub.
   ///
   /// In en, this message translates to:
-  /// **'Open profile'**
-  String get candidateOpenProfile;
+  /// **'Open GitHub profile in browser'**
+  String get candidateOpenGithub;
+
+  /// No description provided for @candidateOpenLinkedin.
+  ///
+  /// In en, this message translates to:
+  /// **'Open LinkedIn profile in browser'**
+  String get candidateOpenLinkedin;
+
+  /// No description provided for @candidateProfileLinkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the profile URL and try again.'**
+  String get candidateProfileLinkError;
 
   /// No description provided for @candidateActionFailed.
   ///
@@ -1553,35 +1688,17 @@ abstract class AppLocalizations {
   /// **'Advance to {stage}'**
   String candidateAdvanceStage(String stage);
 
-  /// No description provided for @pipelineInterviewer.
+  /// No description provided for @candidateInterviewTimeOptional.
   ///
   /// In en, this message translates to:
-  /// **'Feedback author (optional)'**
-  String get pipelineInterviewer;
-
-  /// No description provided for @pipelineSchedule.
-  ///
-  /// In en, this message translates to:
-  /// **'Add interview date (optional)'**
-  String get pipelineSchedule;
-
-  /// No description provided for @pipelineOptionalDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional interview details'**
-  String get pipelineOptionalDetails;
+  /// **'Add interview time (optional)'**
+  String get candidateInterviewTimeOptional;
 
   /// No description provided for @pipelineViewStep.
   ///
   /// In en, this message translates to:
   /// **'Open {stage}'**
   String pipelineViewStep(String stage);
-
-  /// No description provided for @pipelineCvRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Save your CV review notes before scheduling the introductory interview. No decision is needed at this stage.'**
-  String get pipelineCvRequired;
 
   /// No description provided for @pipelineCommunicationRequired.
   ///
@@ -1604,7 +1721,7 @@ abstract class AppLocalizations {
   /// No description provided for @pipelineReviewCv.
   ///
   /// In en, this message translates to:
-  /// **'Review CV and add initial notes'**
+  /// **'Review CV'**
   String get pipelineReviewCv;
 
   /// No description provided for @pipelineAwaitingFeedback.
@@ -1655,11 +1772,29 @@ abstract class AppLocalizations {
   /// **'Previous steps'**
   String get pipelineCompletedSteps;
 
-  /// No description provided for @pipelineCvDescription.
+  /// No description provided for @candidateCvNotes.
   ///
   /// In en, this message translates to:
-  /// **'Read the CV and capture your first impressions. Then arrange the introductory interview; no approval decision is needed here.'**
-  String get pipelineCvDescription;
+  /// **'CV review notes'**
+  String get candidateCvNotes;
+
+  /// No description provided for @candidateCvNotesOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'CV review notes (optional)'**
+  String get candidateCvNotesOptional;
+
+  /// No description provided for @candidateCvNotesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No CV review notes yet.'**
+  String get candidateCvNotesEmpty;
+
+  /// No description provided for @candidateCvNotesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save CV notes'**
+  String get candidateCvNotesSave;
 
   /// No description provided for @pipelineInterviewDescription.
   ///

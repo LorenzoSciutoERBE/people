@@ -3,7 +3,7 @@
   "candidateAcceptedOfferRequired": "Salva un'offerta con stato Accettata prima di assumere questa persona. La sola decisione positiva non basta.",
   "candidateOfferStageRequired": "Sposta il candidato nella fase di offerta prima di confermare l'assunzione.",
   "candidateOfferMissing": "Nessuna offerta salvata",
-  "employmentRemindersCount": "{count} incontri successivi richiedono la tua attenzione",
+  "employmentRemindersCount": "{count, plural, one{1 incontro di follow-up scaduto} other{{count} incontri di follow-up scaduti}}",
   "@employmentRemindersCount": {
     "placeholders": {
       "count": {
@@ -38,7 +38,7 @@
   "employmentMeetingCompleted": "Completato",
   "employmentUpcoming": "Incontri imminenti e scaduti",
   "employmentOverdue": "Scaduto",
-  "employmentRemindersInfo": "I promemoria nell'app mostrano gli incontri entro 7 giorni e quelli scaduti. Il calendario esportato include promemoria 1 giorno e 15 minuti prima di ogni incontro.",
+  "employmentRemindersInfo": "L'app mostra un avviso per gli incontri scaduti ancora da completare. Il calendario esportato include promemoria 1 giorno e 15 minuti prima di ogni incontro.",
   "hiredPeopleTitle": "Persone assunte",
   "hiredPeopleSubtitle": "Conserva insieme lo storico della selezione e delle valutazioni successive.",
   "hiredPeopleEmpty": "Nessuna persona assunta. Le persone compaiono qui quando raggiungono una fase di assunzione.",
@@ -147,6 +147,8 @@
   "candidateDelete": "Elimina candidato",
   "candidateDeleteConfirm": "Eliminare il candidato e il CV cifrato?",
   "candidateEmpty": "Nessun candidato. Aggiungine uno o importalo dalla ricerca.",
+  "candidatesShowHired": "Visualizza assunti",
+  "candidatesShowRejected": "Visualizza rigettati",
   "candidateSave": "Salva candidato",
   "candidateCancel": "Annulla",
   "candidateFirstName": "Nome",
@@ -170,7 +172,7 @@
   "candidateOcrRunning": "Lettura offline del CV in corso...",
   "candidateOcrApplied": "Testo estratto. Verifica i dati suggeriti prima di salvare.",
   "candidateOcrTextPreview": "Verifica il testo estratto",
-  "candidateOcrNoContacts": "Il testo è stato estratto, ma non sono stati identificati nome o email. Verifica il testo estratto e inserisci i contatti manualmente.",
+  "candidateOcrNoContacts": "Il testo è stato estratto, ma non sono stati riconosciuti dati di contatto. Verifica il testo estratto e inserisci i dati manualmente.",
   "candidateOcrNoText": "Nessun testo estratto. Controlla le lingue OCR di Windows.",
   "candidateOcrError": "Lettura offline non riuscita. Verifica che Windows abbia una lingua OCR installata.",
   "candidateResumeUnsupported": "Scegli un file PDF, PNG o JPEG fino a 15 MB.",
@@ -214,6 +216,30 @@
   "candidateOfferDeclined": "Rifiutata",
   "candidateOfferSave": "Salva offerta",
   "candidateSourcesTitle": "Canali di provenienza",
+  "candidateRolesTitle": "Ruoli di selezione",
+  "candidateRolesEmpty": "Aggiungi i ruoli per cui hai aperto una ricerca.",
+  "candidateRoleAdd": "Aggiungi ruolo",
+  "candidateRoleName": "Nome del ruolo",
+  "candidateRoleOpen": "Aperto",
+  "candidateRoleClosed": "Chiuso",
+  "candidateRoleLabel": "Ruolo di selezione",
+  "candidateRoleUnassigned": "Nessun ruolo assegnato",
+  "candidateRoleFilterLabel": "Filtra per ruolo",
+  "candidateRoleAll": "Tutti i ruoli",
+  "candidateRoleClosedLabel": "{role} (chiuso)",
+  "@candidateRoleClosedLabel": {
+    "placeholders": { "role": { "type": "String" } }
+  },
+  "candidateRolesInvalid": "Inserisci un nome diverso per ogni ruolo.",
+  "candidateRoleInUse": "Chiudi i ruoli con candidati assegnati per conservarne lo storico.",
+  "candidateRoleUnavailable": "Seleziona un ruolo aperto oppure rimuovi l’assegnazione.",
+  "candidateOtherDetails": "Altri dettagli anagrafici",
+  "candidateHireAction": "Assumi",
+  "candidateRejectAction": "Rigetta",
+  "candidateRejectConfirm": "Vuoi registrare il rigetto di {candidate} e chiudere la selezione?",
+  "@candidateRejectConfirm": {
+    "placeholders": { "candidate": { "type": "String" } }
+  },
   "candidateStagesTitle": "Fasi di selezione",
   "candidateSourceAdd": "Aggiungi canale",
   "candidateAddFromScouting": "Aggiungi alla pipeline",
@@ -280,7 +306,9 @@
   "candidateDefaultGithub": "GitHub",
   "candidateDefaultOther": "Altro",
   "candidateOpenResume": "Apri CV",
-  "candidateOpenProfile": "Apri profilo",
+  "candidateOpenGithub": "Apri il profilo GitHub nel browser",
+  "candidateOpenLinkedin": "Apri il profilo LinkedIn nel browser",
+  "candidateProfileLinkError": "Controlla l’indirizzo del profilo e riprova.",
   "candidateActionFailed": "Impossibile salvare la modifica. Verifica i dati e riprova.",
   "recruitingHideEvaluations": "Nascondi giudizi",
   "recruitingShowEvaluations": "Mostra giudizi",
@@ -301,20 +329,17 @@
       }
     }
   },
-  "pipelineInterviewer": "Autore del feedback (facoltativo)",
-  "pipelineSchedule": "Aggiungi data del colloquio (facoltativa)",
-  "pipelineOptionalDetails": "Dettagli facoltativi del colloquio",
+  "candidateInterviewTimeOptional": "Aggiungi orario del colloquio (facoltativo)",
   "pipelineViewStep": "Apri {stage}",
   "@pipelineViewStep": {
     "placeholders": {
       "stage": { "type": "String" }
     }
   },
-  "pipelineCvRequired": "Salva le note sul CV prima di pianificare il colloquio conoscitivo. Non serve una decisione in questa fase.",
   "pipelineCommunicationRequired": "Comunica il feedback al candidato e segna la comunicazione prima di continuare.",
   "pipelineFeedbackPending": "Feedback al candidato da comunicare",
   "pipelineFeedbackShared": "Feedback comunicato al candidato",
-  "pipelineReviewCv": "Rivedi il CV e aggiungi le prime note",
+  "pipelineReviewCv": "Rivedi il CV",
   "pipelineAwaitingFeedback": "Aggiungi feedback",
   "pipelineReady": "Pronto per il prossimo step",
   "pipelineEditFeedback": "Modifica colloquio e feedback",
@@ -324,7 +349,10 @@
   "pipelineStartDate": "Inizio: {date}",
   "@pipelineStartDate": { "placeholders": { "date": { "type": "String" } } },
   "pipelineCompletedSteps": "Fasi precedenti",
-  "pipelineCvDescription": "Leggi il CV e annota le prime impressioni. Poi organizza il colloquio conoscitivo; qui non serve una decisione.",
+  "candidateCvNotes": "Note revisione CV",
+  "candidateCvNotesOptional": "Note revisione CV (facoltative)",
+  "candidateCvNotesEmpty": "Nessuna nota sulla revisione del CV.",
+  "candidateCvNotesSave": "Salva note CV",
   "pipelineInterviewDescription": "Salva note ed esito. Se ti servono, puoi aggiungere la data del colloquio e l’autore del feedback.",
   "pipelineOfferDescription": "Prepara e invia la proposta, poi registra la risposta del candidato. L’accettazione conclude il processo di selezione."
 }

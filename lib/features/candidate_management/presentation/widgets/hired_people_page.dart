@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recruiting_data.dart';
+import '../providers/candidate_list_filter_provider.dart';
 import '../providers/candidate_management_providers.dart';
 import 'candidate_details_page.dart';
 import 'candidate_dialog_support.dart';
+import 'candidate_role_field.dart';
 import 'candidate_status_widgets.dart';
 import 'employee_review_dialog.dart';
 import 'employment_plan_dialog.dart';
@@ -24,6 +26,7 @@ class _HiredPeoplePageState extends ConsumerState<HiredPeoplePage> {
   @override
   Widget build(BuildContext context) {
     final localization = AppLocalizations.of(context);
+    final selectedRole = ref.watch(candidateRoleFilterProvider);
     final now =
         ref.watch(employmentReminderClockProvider).asData?.value ??
         DateTime.now();
@@ -37,13 +40,18 @@ class _HiredPeoplePageState extends ConsumerState<HiredPeoplePage> {
                 ref.invalidate(candidateManagementControllerProvider),
           ),
           data: (data) {
-            final people = data.hiredPeople
-                .where(
-                  (person) =>
-                      '${person.fullName} ${person.email} ${person.offer?.position ?? ''}'
-                          .toLowerCase()
-                          .contains(_search),
-                )
+            final roleId = data.roleFor(selectedRole)?.id;
+            final hiredPeople = data.hiredPeople;
+            final people = hiredPeople
+                .where((person) {
+                  if (roleId != null && person.roleId != roleId) return false;
+                  return [
+                    person.fullName,
+                    person.email,
+                    person.offer?.position ?? '',
+                    data.roleFor(person.roleId)?.name ?? '',
+                  ].join(' ').toLowerCase().contains(_search);
+                })
                 .toList(growable: false);
             return Padding(
               padding: const EdgeInsets.all(24),
@@ -66,12 +74,22 @@ class _HiredPeoplePageState extends ConsumerState<HiredPeoplePage> {
                     onChanged: (value) =>
                         setState(() => _search = value.trim().toLowerCase()),
                   ),
+                  if (data.roles.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: CandidateRoleFilter(
+                        key: const Key('hired-people-role-filter'),
+                        roles: data.roles,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Expanded(
                     child: people.isEmpty
                         ? Center(
                             child: Text(
-                              data.hiredPeople.isEmpty
+                              hiredPeople.isEmpty
                                   ? localization.hiredPeopleEmpty
                                   : localization.candidatesNoResults,
                             ),
@@ -82,6 +100,11 @@ class _HiredPeoplePageState extends ConsumerState<HiredPeoplePage> {
                                 const SizedBox(height: 8),
                             itemBuilder: (context, index) {
                               final person = people[index];
+                              final role = data.roleFor(person.roleId);
+                              final position =
+                                  person.offer?.position.isNotEmpty == true
+                                  ? person.offer!.position
+                                  : person.headline;
                               final reminders =
                                   person.employmentPlan
                                       ?.remindersAt(now)
@@ -98,12 +121,10 @@ class _HiredPeoplePageState extends ConsumerState<HiredPeoplePage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        person.offer?.position.isNotEmpty ==
-                                                true
-                                            ? person.offer!.position
-                                            : person.headline,
-                                      ),
+                                      if (role != null) Text(role.name),
+                                      if (position.isNotEmpty &&
+                                          position != role?.name)
+                                        Text(position),
                                       if (reminders > 0)
                                         Text(
                                           localization.employmentRemindersCount(
@@ -195,6 +216,8 @@ class _EmployeeHistory extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  if (data.roleFor(person.roleId) case final role?)
+                    Text(role.name),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 12,
