@@ -137,7 +137,7 @@ jobs:
         with:
           name: People-windows-x64
           path: release
-      - name: Publish draft GitHub Release
+      - name: Publish tagged GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -145,4 +145,4 @@ jobs:
           RELEASE_COMMIT: ${{ needs.version.outputs.commit }}
         run: |
           mapfile -d '' files < <(find release -type f -print0)
-          gh release create "$RELEASE_TAG" "${files[@]}" --target "$RELEASE_COMMIT" --draft --generate-notes --title "People $RELEASE_TAG"
+          gh release create "$RELEASE_TAG" "${files[@]}" --target "$RELEASE_COMMIT" --generate-notes --title "People $RELEASE_TAG"
