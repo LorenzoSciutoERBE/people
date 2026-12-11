@@ -1,9 +1,12 @@
+// The compatibility API locates the Windows runner before its first frame.
+// ignore_for_file: deprecated_member_use
+
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import 'app.dart';
 import 'core/l10n/locale_controller.dart';
