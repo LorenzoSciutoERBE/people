@@ -31,7 +31,7 @@ Check [GitHub Releases](https://github.com/LorenzoSciutoERBE/people/releases) fo
 
 Requires Windows 10 version 1809 or later. Packages are currently unsigned. The portable package stores application data in your Windows user profile; that data does not travel with the ZIP. Scanned resume import requires Windows OCR language capabilities.
 
-One Windows CI pipeline runs the tests, then builds and verifies both packages. Each run increments the patch version (for example, `1.0.0` to `1.0.1`). CI creates draft releases for review; drafts are not public downloads until published. Workflow artifacts are also available from successful [Windows CI runs](https://github.com/LorenzoSciutoERBE/people/actions/workflows/release-windows.yml), subject to GitHub access permissions and artifact retention.
+One Windows CI pipeline runs the tests, then builds and verifies both packages. Each run increments the patch version (for example, `1.0.0` to `1.0.1`). Successful runs on `master` publish both packages and their checksums in a tagged [GitHub Release](https://github.com/LorenzoSciutoERBE/people/releases). Workflow artifacts are also available from successful [Windows CI runs](https://github.com/LorenzoSciutoERBE/people/actions/workflows/release-windows.yml), subject to GitHub access permissions and artifact retention.
 
 ## Privacy and GitHub access
 
